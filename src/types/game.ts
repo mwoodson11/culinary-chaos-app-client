@@ -1,0 +1,27 @@
+export type GameType = "baking" | "mixing" | "design";
+
+export type Role = "host" | "player";
+
+export interface GameTypeOption {
+  value: GameType;
+  name: string;
+  description: string;
+}
+
+export const GAME_TYPE_OPTIONS: GameTypeOption[] = [
+  {
+    value: "baking",
+    name: "Baking Game",
+    description: "Race to bake a recipe before the timer runs out.",
+  },
+  {
+    value: "mixing",
+    name: "Mixing Game",
+    description: "Race to mix a cocktail recipe before the timer runs out.",
+  },
+  {
+    value: "design",
+    name: "Design Game",
+    description: "Bake a recipe and unlock cake designs to decorate it.",
+  },
+];
