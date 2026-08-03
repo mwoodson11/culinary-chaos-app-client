@@ -8,6 +8,16 @@ export interface GameTypeOption {
   description: string;
 }
 
+export interface GameSettings {
+  gameTimeMinutes: number;
+  startingPoints: number;
+}
+
+export interface RecipeOption {
+  id: string;
+  name: string;
+}
+
 export const GAME_TYPE_OPTIONS: GameTypeOption[] = [
   {
     value: "baking",

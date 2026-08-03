@@ -1,0 +1,175 @@
+import { fireEvent, render, screen } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { GameSettings, GameType, RecipeOption, Role } from "../types/game";
+
+const { navigateMock } = vi.hoisted(() => ({ navigateMock: vi.fn() }));
+
+vi.mock("react-router-dom", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("react-router-dom")>();
+  return { ...actual, useNavigate: () => navigateMock };
+});
+
+const {
+  updateRecipeSelectionMock,
+  updateGameSettingsMock,
+  leaveGameMock,
+  startGameMock,
+  storeState,
+} = vi.hoisted(() => ({
+  updateRecipeSelectionMock: vi.fn(),
+  updateGameSettingsMock: vi.fn(),
+  leaveGameMock: vi.fn(),
+  startGameMock: vi.fn(),
+  storeState: {
+    gameid: "1001" as string | null,
+    gameType: "baking" as GameType | null,
+    username: null as string | null,
+    role: "host" as Role | null,
+    players: ["John"] as string[],
+    selectedRecipe: [] as RecipeOption[],
+    gameSettings: { gameTimeMinutes: 20, startingPoints: 100 } as GameSettings,
+  },
+}));
+
+vi.mock("../store/gameSessionStore", () => ({
+  useGameSessionStore: (
+    selector: (
+      state: typeof storeState & {
+        updateRecipeSelection: typeof updateRecipeSelectionMock;
+        updateGameSettings: typeof updateGameSettingsMock;
+        leaveGame: typeof leaveGameMock;
+        startGame: typeof startGameMock;
+      },
+    ) => unknown,
+  ) =>
+    selector({
+      ...storeState,
+      updateRecipeSelection: updateRecipeSelectionMock,
+      updateGameSettings: updateGameSettingsMock,
+      leaveGame: leaveGameMock,
+      startGame: startGameMock,
+    }),
+}));
+
+import LobbyView from "./LobbyView";
+
+describe("LobbyView", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    storeState.gameid = "1001";
+    storeState.gameType = "baking";
+    storeState.username = null;
+    storeState.role = "host";
+    storeState.players = ["John"];
+    storeState.selectedRecipe = [];
+    storeState.gameSettings = { gameTimeMinutes: 20, startingPoints: 100 };
+  });
+
+  it("shows the room code and player list", () => {
+    render(
+      <MemoryRouter>
+        <LobbyView />
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByText("1001")).toBeInTheDocument();
+    expect(screen.getByText("John")).toBeInTheDocument();
+  });
+
+  it("host: selecting a recipe calls updateRecipeSelection and Start game stays disabled until then", () => {
+    render(
+      <MemoryRouter>
+        <LobbyView />
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByRole("button", { name: "Start game" })).toBeDisabled();
+
+    fireEvent.click(screen.getByText("Layer Cake"));
+
+    expect(updateRecipeSelectionMock).toHaveBeenCalledWith([
+      { id: "layer-cake", name: "Layer Cake" },
+    ]);
+  });
+
+  it("host: selecting a different recipe switches the selection in single-select mode", () => {
+    storeState.selectedRecipe = [{ id: "layer-cake", name: "Layer Cake" }];
+    render(
+      <MemoryRouter>
+        <LobbyView />
+      </MemoryRouter>,
+    );
+
+    fireEvent.click(screen.getByText("Cheesecake"));
+
+    expect(updateRecipeSelectionMock).toHaveBeenCalledWith([
+      { id: "cheesecake", name: "Cheesecake" },
+    ]);
+  });
+
+  it("host: Start game calls startGame once a recipe is selected", () => {
+    storeState.selectedRecipe = [{ id: "layer-cake", name: "Layer Cake" }];
+    render(
+      <MemoryRouter>
+        <LobbyView />
+      </MemoryRouter>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Start game" }));
+    expect(startGameMock).toHaveBeenCalled();
+  });
+
+  it("host: editing settings calls updateGameSettings", () => {
+    render(
+      <MemoryRouter>
+        <LobbyView />
+      </MemoryRouter>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    fireEvent.change(screen.getByLabelText("Game time (minutes)"), {
+      target: { value: "15" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save settings" }));
+
+    expect(updateGameSettingsMock).toHaveBeenCalledWith({
+      gameTimeMinutes: 15,
+      startingPoints: 100,
+    });
+  });
+
+  it("non-host: shows read-only recipe/settings with no host controls", () => {
+    storeState.role = "player";
+    storeState.username = "John";
+    storeState.selectedRecipe = [{ id: "layer-cake", name: "Layer Cake" }];
+
+    render(
+      <MemoryRouter>
+        <LobbyView />
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByText("Layer Cake")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Edit" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Start game" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("non-host: Leave game calls leaveGame and navigates home", () => {
+    storeState.role = "player";
+    storeState.username = "John";
+
+    render(
+      <MemoryRouter>
+        <LobbyView />
+      </MemoryRouter>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Leave game" }));
+
+    expect(leaveGameMock).toHaveBeenCalled();
+    expect(navigateMock).toHaveBeenCalledWith("/");
+  });
+});
