@@ -1,6 +1,12 @@
 import { create } from "zustand";
 import { socket } from "../socket";
-import type { GameSettings, GameType, RecipeOption, Role } from "../types/game";
+import type {
+  GameSettings,
+  GameType,
+  RecipeOption,
+  Role,
+  RulesStep,
+} from "../types/game";
 
 const DEFAULT_GAME_SETTINGS: GameSettings = {
   gameTimeMinutes: 20,
@@ -24,6 +30,9 @@ interface GameSessionState {
   usernameTaken: boolean;
   selectedRecipe: RecipeOption[];
   gameSettings: GameSettings;
+  gameStarted: boolean;
+  rulesStep: RulesStep;
+  gameLive: boolean;
   createGame: (gameType: GameType) => void;
   joinGame: (username: string, gameid: string) => void;
   clearUsernameTaken: () => void;
@@ -31,6 +40,8 @@ interface GameSessionState {
   updateGameSettings: (settings: GameSettings) => void;
   leaveGame: () => void;
   startGame: () => void;
+  advanceToRules: () => void;
+  advanceToCountdown: () => void;
 }
 
 export const useGameSessionStore = create<GameSessionState>((set, get) => {
@@ -48,6 +59,22 @@ export const useGameSessionStore = create<GameSessionState>((set, get) => {
     set({ usernameTaken: true });
   });
 
+  socket.on("gameStart", () => {
+    set({ gameStarted: true, rulesStep: "intro", gameLive: false });
+  });
+
+  socket.on("hostNavigatingToRules", () => {
+    set({ rulesStep: "rules" });
+  });
+
+  socket.on("hostNavigatingToRecipeDisplay", () => {
+    set({ rulesStep: "countdown" });
+  });
+
+  socket.on("moveToGame", () => {
+    set({ gameLive: true });
+  });
+
   return {
     gameid: null,
     gameType: null,
@@ -57,6 +84,9 @@ export const useGameSessionStore = create<GameSessionState>((set, get) => {
     usernameTaken: false,
     selectedRecipe: [],
     gameSettings: DEFAULT_GAME_SETTINGS,
+    gameStarted: false,
+    rulesStep: "intro",
+    gameLive: false,
     createGame: (gameType) => {
       set({ role: "host", usernameTaken: false });
       socket.emit("createGame", { gameType });
@@ -100,6 +130,12 @@ export const useGameSessionStore = create<GameSessionState>((set, get) => {
         recipe: selectedRecipe,
         settings: gameSettings,
       });
+    },
+    advanceToRules: () => {
+      socket.emit("hostNavigatingToRules", { gameid: get().gameid });
+    },
+    advanceToCountdown: () => {
+      socket.emit("hostNavigatingToRecipeDisplay", { gameid: get().gameid });
     },
   };
 });

@@ -19,7 +19,7 @@ import {
   TextField,
   Typography,
 } from "@mui/material";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   RECIPE_OPTIONS,
@@ -46,6 +46,11 @@ export default function LobbyView() {
   );
   const leaveGame = useGameSessionStore((state) => state.leaveGame);
   const startGame = useGameSessionStore((state) => state.startGame);
+  const gameStarted = useGameSessionStore((state) => state.gameStarted);
+
+  useEffect(() => {
+    if (gameStarted) navigate("/game/rules");
+  }, [gameStarted, navigate]);
 
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [draftGameTime, setDraftGameTime] = useState(

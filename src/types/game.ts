@@ -18,6 +18,8 @@ export interface RecipeOption {
   name: string;
 }
 
+export type RulesStep = "intro" | "rules" | "countdown";
+
 export const GAME_TYPE_OPTIONS: GameTypeOption[] = [
   {
     value: "baking",

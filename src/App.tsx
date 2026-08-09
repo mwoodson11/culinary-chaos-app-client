@@ -1,6 +1,8 @@
 import { CssBaseline, ThemeProvider, createTheme } from "@mui/material";
 import { Route, Routes } from "react-router-dom";
 import CreateGameView from "./views/CreateGameView";
+import GamePlayView from "./views/GamePlayView";
+import GameRulesView from "./views/GameRulesView";
 import HomeView from "./views/HomeView";
 import JoinGameView from "./views/JoinGameView";
 import LobbyView from "./views/LobbyView";
@@ -21,6 +23,8 @@ function App() {
         <Route path="/create" element={<CreateGameView />} />
         <Route path="/join" element={<JoinGameView />} />
         <Route path="/lobby" element={<LobbyView />} />
+        <Route path="/game/rules" element={<GameRulesView />} />
+        <Route path="/game/play" element={<GamePlayView />} />
       </Routes>
     </ThemeProvider>
   );

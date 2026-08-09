@@ -29,6 +29,7 @@ const {
     players: ["John"] as string[],
     selectedRecipe: [] as RecipeOption[],
     gameSettings: { gameTimeMinutes: 20, startingPoints: 100 } as GameSettings,
+    gameStarted: false,
   },
 }));
 
@@ -64,6 +65,7 @@ describe("LobbyView", () => {
     storeState.players = ["John"];
     storeState.selectedRecipe = [];
     storeState.gameSettings = { gameTimeMinutes: 20, startingPoints: 100 };
+    storeState.gameStarted = false;
   });
 
   it("shows the room code and player list", () => {
@@ -171,5 +173,17 @@ describe("LobbyView", () => {
 
     expect(leaveGameMock).toHaveBeenCalled();
     expect(navigateMock).toHaveBeenCalledWith("/");
+  });
+
+  it("navigates to /game/rules once the host starts the game", () => {
+    storeState.gameStarted = true;
+
+    render(
+      <MemoryRouter>
+        <LobbyView />
+      </MemoryRouter>,
+    );
+
+    expect(navigateMock).toHaveBeenCalledWith("/game/rules");
   });
 });

@@ -29,6 +29,9 @@ describe("gameSessionStore", () => {
       usernameTaken: false,
       selectedRecipe: [],
       gameSettings: DEFAULT_GAME_SETTINGS,
+      gameStarted: false,
+      rulesStep: "intro",
+      gameLive: false,
     });
     vi.clearAllMocks();
   });
@@ -151,6 +154,47 @@ describe("gameSessionStore", () => {
       gameid: "1001",
       recipe: [{ id: "layer-cake", name: "Layer Cake" }],
       settings: { gameTimeMinutes: 15, startingPoints: 200 },
+    });
+  });
+
+  it("sets gameStarted, sets rulesStep to intro, resets gameLive when the server emits gameStart", () => {
+    useGameSessionStore.setState({ rulesStep: "countdown", gameLive: true });
+
+    listeners.get("gameStart")?.(undefined);
+
+    expect(useGameSessionStore.getState().gameStarted).toBe(true);
+    expect(useGameSessionStore.getState().rulesStep).toBe("intro");
+    expect(useGameSessionStore.getState().gameLive).toBe(false);
+  });
+
+  it("sets rulesStep to rules when the server emits hostNavigatingToRules", () => {
+    listeners.get("hostNavigatingToRules")?.(undefined);
+    expect(useGameSessionStore.getState().rulesStep).toBe("rules");
+  });
+
+  it("sets rulesStep to countdown when the server emits hostNavigatingToRecipeDisplay", () => {
+    listeners.get("hostNavigatingToRecipeDisplay")?.(undefined);
+    expect(useGameSessionStore.getState().rulesStep).toBe("countdown");
+  });
+
+  it("sets gameLive when the server emits moveToGame", () => {
+    listeners.get("moveToGame")?.(undefined);
+    expect(useGameSessionStore.getState().gameLive).toBe(true);
+  });
+
+  it("advanceToRules emits hostNavigatingToRules with gameid", () => {
+    useGameSessionStore.setState({ gameid: "1001" });
+    useGameSessionStore.getState().advanceToRules();
+    expect(socket.emit).toHaveBeenCalledWith("hostNavigatingToRules", {
+      gameid: "1001",
+    });
+  });
+
+  it("advanceToCountdown emits hostNavigatingToRecipeDisplay with gameid", () => {
+    useGameSessionStore.setState({ gameid: "1001" });
+    useGameSessionStore.getState().advanceToCountdown();
+    expect(socket.emit).toHaveBeenCalledWith("hostNavigatingToRecipeDisplay", {
+      gameid: "1001",
     });
   });
 });
