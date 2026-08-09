@@ -61,6 +61,7 @@ export default function LobbyView() {
   );
 
   const isHost = role === "host";
+  const hasEnoughPlayers = players.length >= 2;
   const recipeOptions = gameType ? RECIPE_OPTIONS[gameType] : [];
   const selectionLimit = gameType ? RECIPE_SELECTION_LIMIT[gameType] : 1;
   const selectionDescription = gameType
@@ -264,14 +265,21 @@ export default function LobbyView() {
       </Box>
 
       {isHost ? (
-        <Button
-          variant="contained"
-          size="large"
-          disabled={selectedRecipe.length === 0}
-          onClick={startGame}
-        >
-          Start game
-        </Button>
+        <Stack spacing={1}>
+          <Button
+            variant="contained"
+            size="large"
+            disabled={selectedRecipe.length === 0 || !hasEnoughPlayers}
+            onClick={startGame}
+          >
+            Start game
+          </Button>
+          {!hasEnoughPlayers && (
+            <Typography variant="body2" color="text.secondary" textAlign="center">
+              Waiting for at least 2 players to join...
+            </Typography>
+          )}
+        </Stack>
       ) : (
         <>
           <Typography variant="body2" color="text.secondary" textAlign="center">

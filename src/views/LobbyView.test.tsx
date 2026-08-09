@@ -26,7 +26,7 @@ const {
     gameType: "baking" as GameType | null,
     username: null as string | null,
     role: "host" as Role | null,
-    players: ["John"] as string[],
+    players: ["John", "Mark"] as string[],
     selectedRecipe: [] as RecipeOption[],
     gameSettings: { gameTimeMinutes: 20, startingPoints: 100 } as GameSettings,
     gameStarted: false,
@@ -62,7 +62,7 @@ describe("LobbyView", () => {
     storeState.gameType = "baking";
     storeState.username = null;
     storeState.role = "host";
-    storeState.players = ["John"];
+    storeState.players = ["John", "Mark"];
     storeState.selectedRecipe = [];
     storeState.gameSettings = { gameTimeMinutes: 20, startingPoints: 100 };
     storeState.gameStarted = false;
@@ -120,6 +120,36 @@ describe("LobbyView", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Start game" }));
     expect(startGameMock).toHaveBeenCalled();
+  });
+
+  it("host: Start game stays disabled with fewer than 2 players even once a recipe is selected", () => {
+    storeState.players = ["John"];
+    storeState.selectedRecipe = [{ id: "layer-cake", name: "Layer Cake" }];
+    render(
+      <MemoryRouter>
+        <LobbyView />
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByRole("button", { name: "Start game" })).toBeDisabled();
+    expect(
+      screen.getByText("Waiting for at least 2 players to join..."),
+    ).toBeInTheDocument();
+  });
+
+  it("host: Start game enables once a second player joins", () => {
+    storeState.players = ["John", "Mark"];
+    storeState.selectedRecipe = [{ id: "layer-cake", name: "Layer Cake" }];
+    render(
+      <MemoryRouter>
+        <LobbyView />
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByRole("button", { name: "Start game" })).toBeEnabled();
+    expect(
+      screen.queryByText("Waiting for at least 2 players to join..."),
+    ).not.toBeInTheDocument();
   });
 
   it("host: editing settings calls updateGameSettings", () => {
