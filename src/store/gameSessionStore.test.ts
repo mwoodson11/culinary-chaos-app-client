@@ -17,6 +17,7 @@ import { socket } from "../socket";
 import { useGameSessionStore } from "./gameSessionStore";
 
 const DEFAULT_GAME_SETTINGS = { gameTimeMinutes: 20, startingPoints: 100 };
+const DEFAULT_TIMER_STATE = { timeRemaining: 0, isRunning: false };
 
 describe("gameSessionStore", () => {
   beforeEach(() => {
@@ -32,6 +33,9 @@ describe("gameSessionStore", () => {
       gameStarted: false,
       rulesStep: "intro",
       gameLive: false,
+      points: 0,
+      playerPoints: {},
+      timerState: DEFAULT_TIMER_STATE,
     });
     vi.clearAllMocks();
   });
@@ -194,6 +198,76 @@ describe("gameSessionStore", () => {
     useGameSessionStore.setState({ gameid: "1001" });
     useGameSessionStore.getState().advanceToCountdown();
     expect(socket.emit).toHaveBeenCalledWith("hostNavigatingToRecipeDisplay", {
+      gameid: "1001",
+    });
+  });
+
+  it("sets timerState when the server emits timerUpdate", () => {
+    listeners.get("timerUpdate")?.({ timeRemaining: 840, isRunning: true });
+    expect(useGameSessionStore.getState().timerState).toEqual({
+      timeRemaining: 840,
+      isRunning: true,
+    });
+  });
+
+  it("sets timerState when the server emits timerState", () => {
+    listeners.get("timerState")?.({ timeRemaining: 900, isRunning: false });
+    expect(useGameSessionStore.getState().timerState).toEqual({
+      timeRemaining: 900,
+      isRunning: false,
+    });
+  });
+
+  it("clears isRunning when the server emits timerExpired", () => {
+    useGameSessionStore.setState({
+      timerState: { timeRemaining: 0, isRunning: true },
+    });
+    listeners.get("timerExpired")?.(undefined);
+    expect(useGameSessionStore.getState().timerState).toEqual({
+      timeRemaining: 0,
+      isRunning: false,
+    });
+  });
+
+  it("updates playerPoints and points when the server emits pointsUpdate for the current user", () => {
+    useGameSessionStore.setState({ username: "John", points: 100 });
+    listeners.get("pointsUpdate")?.({ username: "John", points: 150 });
+
+    expect(useGameSessionStore.getState().points).toBe(150);
+    expect(useGameSessionStore.getState().playerPoints).toEqual({ John: 150 });
+  });
+
+  it("updates playerPoints but not points when pointsUpdate is for another player", () => {
+    useGameSessionStore.setState({ username: "John", points: 100 });
+    listeners.get("pointsUpdate")?.({ username: "Mark", points: 150 });
+
+    expect(useGameSessionStore.getState().points).toBe(100);
+    expect(useGameSessionStore.getState().playerPoints).toEqual({ Mark: 150 });
+  });
+
+  it("sets playerPoints and the current user's points when the server emits playerStatus", () => {
+    useGameSessionStore.setState({ username: "John" });
+    listeners.get("playerStatus")?.({ John: 120, Mark: 80 });
+
+    expect(useGameSessionStore.getState().playerPoints).toEqual({
+      John: 120,
+      Mark: 80,
+    });
+    expect(useGameSessionStore.getState().points).toBe(120);
+  });
+
+  it("requestTimerState emits requestTimerState with gameid", () => {
+    useGameSessionStore.setState({ gameid: "1001" });
+    useGameSessionStore.getState().requestTimerState();
+    expect(socket.emit).toHaveBeenCalledWith("requestTimerState", {
+      gameid: "1001",
+    });
+  });
+
+  it("requestPlayerStatus emits getPlayerStatus with gameid", () => {
+    useGameSessionStore.setState({ gameid: "1001" });
+    useGameSessionStore.getState().requestPlayerStatus();
+    expect(socket.emit).toHaveBeenCalledWith("getPlayerStatus", {
       gameid: "1001",
     });
   });

@@ -6,11 +6,17 @@ import type {
   RecipeOption,
   Role,
   RulesStep,
+  TimerState,
 } from "../types/game";
 
 const DEFAULT_GAME_SETTINGS: GameSettings = {
   gameTimeMinutes: 20,
   startingPoints: 100,
+};
+
+const DEFAULT_TIMER_STATE: TimerState = {
+  timeRemaining: 0,
+  isRunning: false,
 };
 
 interface RoomUpdatePayload {
@@ -33,6 +39,9 @@ interface GameSessionState {
   gameStarted: boolean;
   rulesStep: RulesStep;
   gameLive: boolean;
+  points: number;
+  playerPoints: Record<string, number>;
+  timerState: TimerState;
   createGame: (gameType: GameType) => void;
   joinGame: (username: string, gameid: string) => void;
   clearUsernameTaken: () => void;
@@ -42,6 +51,8 @@ interface GameSessionState {
   startGame: () => void;
   advanceToRules: () => void;
   advanceToCountdown: () => void;
+  requestTimerState: () => void;
+  requestPlayerStatus: () => void;
 }
 
 export const useGameSessionStore = create<GameSessionState>((set, get) => {
@@ -75,6 +86,34 @@ export const useGameSessionStore = create<GameSessionState>((set, get) => {
     set({ gameLive: true });
   });
 
+  socket.on("timerUpdate", (payload: TimerState) => {
+    set({ timerState: payload });
+  });
+
+  socket.on("timerState", (payload: TimerState) => {
+    set({ timerState: payload });
+  });
+
+  socket.on("timerExpired", () => {
+    set((state) => ({
+      timerState: { ...state.timerState, isRunning: false },
+    }));
+  });
+
+  socket.on("pointsUpdate", (payload: { username: string; points: number }) => {
+    set((state) => ({
+      playerPoints: { ...state.playerPoints, [payload.username]: payload.points },
+      points: payload.username === state.username ? payload.points : state.points,
+    }));
+  });
+
+  socket.on("playerStatus", (payload: Record<string, number>) => {
+    set((state) => ({
+      playerPoints: payload,
+      points: state.username ? (payload[state.username] ?? state.points) : state.points,
+    }));
+  });
+
   return {
     gameid: null,
     gameType: null,
@@ -87,6 +126,9 @@ export const useGameSessionStore = create<GameSessionState>((set, get) => {
     gameStarted: false,
     rulesStep: "intro",
     gameLive: false,
+    points: 0,
+    playerPoints: {},
+    timerState: DEFAULT_TIMER_STATE,
     createGame: (gameType) => {
       set({ role: "host", usernameTaken: false });
       socket.emit("createGame", { gameType });
@@ -136,6 +178,12 @@ export const useGameSessionStore = create<GameSessionState>((set, get) => {
     },
     advanceToCountdown: () => {
       socket.emit("hostNavigatingToRecipeDisplay", { gameid: get().gameid });
+    },
+    requestTimerState: () => {
+      socket.emit("requestTimerState", { gameid: get().gameid });
+    },
+    requestPlayerStatus: () => {
+      socket.emit("getPlayerStatus", { gameid: get().gameid });
     },
   };
 });

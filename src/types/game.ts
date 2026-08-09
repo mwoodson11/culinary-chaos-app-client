@@ -20,6 +20,11 @@ export interface RecipeOption {
 
 export type RulesStep = "intro" | "rules" | "countdown";
 
+export interface TimerState {
+  timeRemaining: number;
+  isRunning: boolean;
+}
+
 export const GAME_TYPE_OPTIONS: GameTypeOption[] = [
   {
     value: "baking",

@@ -1,0 +1,108 @@
+import { fireEvent, render, screen } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { GameType, RecipeOption, Role, TimerState } from "../types/game";
+
+const { requestTimerStateMock, requestPlayerStatusMock, storeState } =
+  vi.hoisted(() => ({
+    requestTimerStateMock: vi.fn(),
+    requestPlayerStatusMock: vi.fn(),
+    storeState: {
+      role: "player" as Role | null,
+      username: "John" as string | null,
+      gameType: "baking" as GameType | null,
+      selectedRecipe: [
+        { id: "layer-cake", name: "Layer Cake" },
+      ] as RecipeOption[],
+      points: 100,
+      timerState: { timeRemaining: 125, isRunning: true } as TimerState,
+    },
+  }));
+
+vi.mock("../store/gameSessionStore", () => ({
+  useGameSessionStore: (
+    selector: (
+      state: typeof storeState & {
+        requestTimerState: typeof requestTimerStateMock;
+        requestPlayerStatus: typeof requestPlayerStatusMock;
+      },
+    ) => unknown,
+  ) =>
+    selector({
+      ...storeState,
+      requestTimerState: requestTimerStateMock,
+      requestPlayerStatus: requestPlayerStatusMock,
+    }),
+}));
+
+import GamePlayView from "./GamePlayView";
+
+describe("GamePlayView", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    storeState.role = "player";
+    storeState.username = "John";
+    storeState.gameType = "baking";
+    storeState.selectedRecipe = [{ id: "layer-cake", name: "Layer Cake" }];
+    storeState.points = 100;
+    storeState.timerState = { timeRemaining: 125, isRunning: true };
+  });
+
+  it("requests timer state and player status on mount", () => {
+    render(<GamePlayView />);
+
+    expect(requestTimerStateMock).toHaveBeenCalled();
+    expect(requestPlayerStatusMock).toHaveBeenCalled();
+  });
+
+  it("player: shows the top bar with name, points, and formatted timer", () => {
+    render(<GamePlayView />);
+
+    expect(screen.getByText("John")).toBeInTheDocument();
+    expect(screen.getByText("100 pts")).toBeInTheDocument();
+    expect(screen.getByText("2:05")).toBeInTheDocument();
+  });
+
+  it("player: shows Recipe, Store, Games, Challenge tabs but not Designs for a Baking Game", () => {
+    render(<GamePlayView />);
+
+    expect(screen.getByRole("button", { name: "Recipe" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Store" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Games" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Challenge" })).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Designs" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("player: shows the Designs tab for a Design Game", () => {
+    storeState.gameType = "design";
+    render(<GamePlayView />);
+
+    expect(screen.getByRole("button", { name: "Designs" })).toBeInTheDocument();
+  });
+
+  it("player: switching tabs shows the corresponding placeholder content", () => {
+    render(<GamePlayView />);
+
+    expect(screen.getByText("Ingredient checklist coming soon.")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Store" }));
+    expect(screen.getByText("The store is coming soon.")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Games" }));
+    expect(screen.getByText("Minigames are coming soon.")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Challenge" }));
+    expect(screen.getByText("Challenges are coming soon.")).toBeInTheDocument();
+  });
+
+  it("host: shows a minimal dashboard with the timer and no tab bar", () => {
+    storeState.role = "host";
+    storeState.username = null;
+    render(<GamePlayView />);
+
+    expect(screen.getByText("Game in progress")).toBeInTheDocument();
+    expect(screen.getByText("2:05")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Recipe" })).not.toBeInTheDocument();
+  });
+});
