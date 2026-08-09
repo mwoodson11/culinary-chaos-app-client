@@ -2,21 +2,27 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { GameType, RecipeOption, Role, TimerState } from "../types/game";
 
-const { requestTimerStateMock, requestPlayerStatusMock, storeState } =
-  vi.hoisted(() => ({
-    requestTimerStateMock: vi.fn(),
-    requestPlayerStatusMock: vi.fn(),
-    storeState: {
-      role: "player" as Role | null,
-      username: "John" as string | null,
-      gameType: "baking" as GameType | null,
-      selectedRecipe: [
-        { id: "layer-cake", name: "Layer Cake" },
-      ] as RecipeOption[],
-      points: 100,
-      timerState: { timeRemaining: 125, isRunning: true } as TimerState,
-    },
-  }));
+const {
+  requestTimerStateMock,
+  requestPlayerStatusMock,
+  toggleIngredientCollectedMock,
+  storeState,
+} = vi.hoisted(() => ({
+  requestTimerStateMock: vi.fn(),
+  requestPlayerStatusMock: vi.fn(),
+  toggleIngredientCollectedMock: vi.fn(),
+  storeState: {
+    role: "player" as Role | null,
+    username: "John" as string | null,
+    gameType: "baking" as GameType | null,
+    selectedRecipe: [
+      { id: "layer-cake", name: "Layer Cake" },
+    ] as RecipeOption[],
+    points: 100,
+    timerState: { timeRemaining: 125, isRunning: true } as TimerState,
+    unlocks: { ingredients: [] as string[], designs: [] as string[], icing: false },
+  },
+}));
 
 vi.mock("../store/gameSessionStore", () => ({
   useGameSessionStore: (
@@ -24,6 +30,7 @@ vi.mock("../store/gameSessionStore", () => ({
       state: typeof storeState & {
         requestTimerState: typeof requestTimerStateMock;
         requestPlayerStatus: typeof requestPlayerStatusMock;
+        toggleIngredientCollected: typeof toggleIngredientCollectedMock;
       },
     ) => unknown,
   ) =>
@@ -31,6 +38,7 @@ vi.mock("../store/gameSessionStore", () => ({
       ...storeState,
       requestTimerState: requestTimerStateMock,
       requestPlayerStatus: requestPlayerStatusMock,
+      toggleIngredientCollected: toggleIngredientCollectedMock,
     }),
 }));
 
@@ -45,6 +53,7 @@ describe("GamePlayView", () => {
     storeState.selectedRecipe = [{ id: "layer-cake", name: "Layer Cake" }];
     storeState.points = 100;
     storeState.timerState = { timeRemaining: 125, isRunning: true };
+    storeState.unlocks = { ingredients: [], designs: [], icing: false };
   });
 
   it("requests timer state and player status on mount", () => {
@@ -84,7 +93,7 @@ describe("GamePlayView", () => {
   it("player: switching tabs shows the corresponding placeholder content", () => {
     render(<GamePlayView />);
 
-    expect(screen.getByText("Ingredient checklist coming soon.")).toBeInTheDocument();
+    expect(screen.getAllByText("Layer Cake").length).toBeGreaterThan(0);
 
     fireEvent.click(screen.getByRole("button", { name: "Store" }));
     expect(screen.getByText("The store is coming soon.")).toBeInTheDocument();

@@ -18,6 +18,7 @@ import { useGameSessionStore } from "./gameSessionStore";
 
 const DEFAULT_GAME_SETTINGS = { gameTimeMinutes: 20, startingPoints: 100 };
 const DEFAULT_TIMER_STATE = { timeRemaining: 0, isRunning: false };
+const DEFAULT_UNLOCKS = { ingredients: [], designs: [], icing: false };
 
 describe("gameSessionStore", () => {
   beforeEach(() => {
@@ -36,6 +37,7 @@ describe("gameSessionStore", () => {
       points: 0,
       playerPoints: {},
       timerState: DEFAULT_TIMER_STATE,
+      unlocks: DEFAULT_UNLOCKS,
     });
     vi.clearAllMocks();
   });
@@ -132,6 +134,7 @@ describe("gameSessionStore", () => {
       players: ["John"],
       selectedRecipe: [{ id: "layer-cake", name: "Layer Cake" }],
       gameSettings: { gameTimeMinutes: 15, startingPoints: 200 },
+      unlocks: { ingredients: ["flour"], designs: [], icing: false },
     });
 
     useGameSessionStore.getState().leaveGame();
@@ -143,6 +146,7 @@ describe("gameSessionStore", () => {
     expect(useGameSessionStore.getState().gameSettings).toEqual(
       DEFAULT_GAME_SETTINGS,
     );
+    expect(useGameSessionStore.getState().unlocks).toEqual(DEFAULT_UNLOCKS);
   });
 
   it("startGame emits startGame with gameid, recipe, and settings", () => {
@@ -270,5 +274,25 @@ describe("gameSessionStore", () => {
     expect(socket.emit).toHaveBeenCalledWith("getPlayerStatus", {
       gameid: "1001",
     });
+  });
+
+  it("toggleIngredientCollected adds an ingredient id that isn't collected yet", () => {
+    useGameSessionStore.getState().toggleIngredientCollected("flour");
+
+    expect(useGameSessionStore.getState().unlocks.ingredients).toEqual([
+      "flour",
+    ]);
+  });
+
+  it("toggleIngredientCollected removes an ingredient id that's already collected", () => {
+    useGameSessionStore.setState({
+      unlocks: { ingredients: ["flour", "sugar"], designs: [], icing: false },
+    });
+
+    useGameSessionStore.getState().toggleIngredientCollected("flour");
+
+    expect(useGameSessionStore.getState().unlocks.ingredients).toEqual([
+      "sugar",
+    ]);
   });
 });

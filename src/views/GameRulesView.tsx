@@ -11,7 +11,8 @@ import {
   Typography,
 } from "@mui/material";
 import { useGameSessionStore } from "../store/gameSessionStore";
-import type { GameType, RecipeOption } from "../types/game";
+import type { GameType } from "../types/game";
+import { formatRecipeNames } from "../utils/formatRecipeNames";
 
 const RULES = [
   "Buy ingredients and tools from the Store to complete your recipe.",
@@ -25,12 +26,6 @@ const GAME_TYPE_VERB: Record<GameType, string> = {
   mixing: "mix",
   design: "decorate",
 };
-
-function formatRecipeNames(recipe: RecipeOption[]): string {
-  if (recipe.length <= 1) return recipe[0]?.name ?? "";
-  const names = recipe.map((option) => option.name);
-  return `${names.slice(0, -1).join(", ")} & ${names[names.length - 1]}`;
-}
 
 export default function GameRulesView() {
   const navigate = useNavigate();

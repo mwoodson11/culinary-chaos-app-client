@@ -12,7 +12,9 @@ import {
   Typography,
 } from "@mui/material";
 import { useEffect, useState, type ReactElement } from "react";
+import RecipeTab from "../components/RecipeTab";
 import { useGameSessionStore } from "../store/gameSessionStore";
+import { formatRecipeNames } from "../utils/formatRecipeNames";
 
 type TabValue = "recipe" | "designs" | "store" | "minigames" | "challenges";
 
@@ -35,12 +37,6 @@ function formatTime(totalSeconds: number): string {
   const minutes = Math.floor(totalSeconds / 60);
   const seconds = totalSeconds % 60;
   return `${minutes}:${String(seconds).padStart(2, "0")}`;
-}
-
-function formatRecipeNames(recipe: { id: string; name: string }[]): string {
-  if (recipe.length <= 1) return recipe[0]?.name ?? "";
-  const names = recipe.map((option) => option.name);
-  return `${names.slice(0, -1).join(", ")} & ${names[names.length - 1]}`;
 }
 
 export default function GamePlayView() {
@@ -126,34 +122,25 @@ export default function GamePlayView() {
         </Box>
       </Box>
 
-      <Box sx={{ flex: 1, p: 2, textAlign: "center" }}>
-        {activeTab === "recipe" && (
-          <>
-            <Typography variant="h6" fontWeight={700} sx={{ mb: 1 }}>
-              {recipeNames}
-            </Typography>
-            <Typography variant="body2" color="text.secondary">
-              Ingredient checklist coming soon.
-            </Typography>
-          </>
-        )}
+      <Box sx={{ flex: 1, p: 2 }}>
+        {activeTab === "recipe" && <RecipeTab />}
         {activeTab === "designs" && (
-          <Typography variant="body2" color="text.secondary">
+          <Typography variant="body2" color="text.secondary" textAlign="center">
             Cake designs coming soon.
           </Typography>
         )}
         {activeTab === "store" && (
-          <Typography variant="body2" color="text.secondary">
+          <Typography variant="body2" color="text.secondary" textAlign="center">
             The store is coming soon.
           </Typography>
         )}
         {activeTab === "minigames" && (
-          <Typography variant="body2" color="text.secondary">
+          <Typography variant="body2" color="text.secondary" textAlign="center">
             Minigames are coming soon.
           </Typography>
         )}
         {activeTab === "challenges" && (
-          <Typography variant="body2" color="text.secondary">
+          <Typography variant="body2" color="text.secondary" textAlign="center">
             Challenges are coming soon.
           </Typography>
         )}

@@ -3,6 +3,7 @@ import { socket } from "../socket";
 import type {
   GameSettings,
   GameType,
+  PlayerUnlocks,
   RecipeOption,
   Role,
   RulesStep,
@@ -17,6 +18,12 @@ const DEFAULT_GAME_SETTINGS: GameSettings = {
 const DEFAULT_TIMER_STATE: TimerState = {
   timeRemaining: 0,
   isRunning: false,
+};
+
+const DEFAULT_UNLOCKS: PlayerUnlocks = {
+  ingredients: [],
+  designs: [],
+  icing: false,
 };
 
 interface RoomUpdatePayload {
@@ -42,6 +49,7 @@ interface GameSessionState {
   points: number;
   playerPoints: Record<string, number>;
   timerState: TimerState;
+  unlocks: PlayerUnlocks;
   createGame: (gameType: GameType) => void;
   joinGame: (username: string, gameid: string) => void;
   clearUsernameTaken: () => void;
@@ -53,6 +61,7 @@ interface GameSessionState {
   advanceToCountdown: () => void;
   requestTimerState: () => void;
   requestPlayerStatus: () => void;
+  toggleIngredientCollected: (ingredientId: string) => void;
 }
 
 export const useGameSessionStore = create<GameSessionState>((set, get) => {
@@ -129,6 +138,7 @@ export const useGameSessionStore = create<GameSessionState>((set, get) => {
     points: 0,
     playerPoints: {},
     timerState: DEFAULT_TIMER_STATE,
+    unlocks: DEFAULT_UNLOCKS,
     createGame: (gameType) => {
       set({ role: "host", usernameTaken: false });
       socket.emit("createGame", { gameType });
@@ -163,6 +173,7 @@ export const useGameSessionStore = create<GameSessionState>((set, get) => {
         players: [],
         selectedRecipe: [],
         gameSettings: DEFAULT_GAME_SETTINGS,
+        unlocks: DEFAULT_UNLOCKS,
       });
     },
     startGame: () => {
@@ -184,6 +195,20 @@ export const useGameSessionStore = create<GameSessionState>((set, get) => {
     },
     requestPlayerStatus: () => {
       socket.emit("getPlayerStatus", { gameid: get().gameid });
+    },
+    // Temporary debug trigger standing in for real Store purchasing (feature 08).
+    toggleIngredientCollected: (ingredientId) => {
+      set((state) => {
+        const collected = state.unlocks.ingredients.includes(ingredientId);
+        return {
+          unlocks: {
+            ...state.unlocks,
+            ingredients: collected
+              ? state.unlocks.ingredients.filter((id) => id !== ingredientId)
+              : [...state.unlocks.ingredients, ingredientId],
+          },
+        };
+      });
     },
   };
 });

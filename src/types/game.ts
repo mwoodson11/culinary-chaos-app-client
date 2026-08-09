@@ -25,6 +25,17 @@ export interface TimerState {
   isRunning: boolean;
 }
 
+export interface Ingredient {
+  id: string;
+  name: string;
+}
+
+export interface PlayerUnlocks {
+  ingredients: string[];
+  designs: string[];
+  icing: boolean;
+}
+
 export const GAME_TYPE_OPTIONS: GameTypeOption[] = [
   {
     value: "baking",
