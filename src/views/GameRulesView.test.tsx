@@ -58,14 +58,16 @@ describe("GameRulesView", () => {
     storeState.gameLive = false;
   });
 
-  it("host: intro step shows the recipe and a Next button that calls advanceToRules", () => {
+  it("host: intro step shows the challenge mystery (not the recipe) and a Next button that calls advanceToRules", () => {
     render(
       <MemoryRouter>
         <GameRulesView />
       </MemoryRouter>,
     );
 
-    expect(screen.getByText("Layer Cake")).toBeInTheDocument();
+    expect(screen.getByText("Baking Game")).toBeInTheDocument();
+    expect(screen.getByText("?")).toBeInTheDocument();
+    expect(screen.queryByText("Layer Cake")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Next: Rules" }));
     expect(advanceToRulesMock).toHaveBeenCalled();
   });
@@ -99,7 +101,7 @@ describe("GameRulesView", () => {
     expect(advanceToCountdownMock).toHaveBeenCalled();
   });
 
-  it("host: countdown step shows the recipe and player avatars", () => {
+  it("host: countdown step shows the challenge mystery (not the recipe) and player avatars", () => {
     storeState.rulesStep = "countdown";
     render(
       <MemoryRouter>
@@ -107,8 +109,9 @@ describe("GameRulesView", () => {
       </MemoryRouter>,
     );
 
-    expect(screen.getByText("Today you are making")).toBeInTheDocument();
-    expect(screen.getAllByText("Layer Cake").length).toBeGreaterThan(0);
+    expect(screen.getByText("Baking Game")).toBeInTheDocument();
+    expect(screen.getByText("?")).toBeInTheDocument();
+    expect(screen.queryByText("Layer Cake")).not.toBeInTheDocument();
     expect(screen.getByText("3")).toBeInTheDocument();
   });
 
@@ -123,6 +126,76 @@ describe("GameRulesView", () => {
     );
 
     expect(screen.getByText("Get ready, John!")).toBeInTheDocument();
+  });
+
+  it("non-host: intro step shows the challenge name and a single question mark instead of the recipe", () => {
+    storeState.role = "player";
+    render(
+      <MemoryRouter>
+        <GameRulesView />
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByText("Baking Game")).toBeInTheDocument();
+    expect(screen.getByText("?")).toBeInTheDocument();
+    expect(screen.queryByText("Layer Cake")).not.toBeInTheDocument();
+  });
+
+  it("non-host: countdown step shows the challenge name and a single question mark instead of the recipe", () => {
+    storeState.rulesStep = "countdown";
+    storeState.role = "player";
+    storeState.username = "John";
+    render(
+      <MemoryRouter>
+        <GameRulesView />
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByText("Baking Game")).toBeInTheDocument();
+    expect(screen.getByText("?")).toBeInTheDocument();
+    expect(screen.queryByText("Layer Cake")).not.toBeInTheDocument();
+  });
+
+  it("non-host: shows one question mark per selected shape in a Design Game", () => {
+    storeState.role = "player";
+    storeState.gameType = "design";
+    storeState.selectedRecipe = [
+      { id: "snowman", name: "Snowman" },
+      { id: "star", name: "Star" },
+      { id: "santa", name: "Santa" },
+    ];
+    render(
+      <MemoryRouter>
+        <GameRulesView />
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByText("Design Game")).toBeInTheDocument();
+    expect(screen.getAllByText("?").length).toBe(3);
+    expect(screen.queryByText("Snowman")).not.toBeInTheDocument();
+  });
+
+  it("shows a generic, non-revealing description of what's being made per game type", () => {
+    storeState.gameType = "design";
+    render(
+      <MemoryRouter>
+        <GameRulesView />
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByText("You'll be decorating cookies!")).toBeInTheDocument();
+  });
+
+  it("shows a generic category image matching the game type (not the specific recipe)", () => {
+    storeState.gameType = "design";
+    render(
+      <MemoryRouter>
+        <GameRulesView />
+      </MemoryRouter>,
+    );
+
+    const image = screen.getByRole("img", { name: "You'll be decorating cookies!" });
+    expect(image).toHaveAttribute("src", "/challenge-images/cookies.svg");
   });
 
   it("navigates to /game/play once the countdown ends and the server broadcasts moveToGame", () => {

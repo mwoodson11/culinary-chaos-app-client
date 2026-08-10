@@ -68,7 +68,10 @@ export default function LobbyView() {
     ? RECIPE_SELECTION_DESCRIPTION[gameType]
     : "";
 
-  const toggleRecipe = (option: RecipeOption) => {
+  const toggleRecipe = (catalogOption: RecipeOption) => {
+    // Strip to the wire shape — RECIPE_OPTIONS entries carry a client-only
+    // `image` field that has no place in the server's RecipeSelection.
+    const option: RecipeOption = { id: catalogOption.id, name: catalogOption.name };
     const isSelected = selectedRecipe.some((r) => r.id === option.id);
 
     if (selectionLimit === 1) {

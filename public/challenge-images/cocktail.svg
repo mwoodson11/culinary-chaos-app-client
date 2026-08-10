@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 160" role="img" aria-label="A mixed cocktail">
+  <rect width="200" height="160" rx="16" fill="#e8eaf6"/>
+  <path d="M60 40h80l-34 40v40h-12V80z" fill="#f6d9a3" stroke="#c9954a" stroke-width="3" stroke-linejoin="round"/>
+  <rect x="80" y="120" width="40" height="8" rx="4" fill="#c5cae9"/>
+  <circle cx="70" cy="46" r="8" fill="#81c784"/>
+  <circle cx="130" cy="46" r="6" fill="#e57373"/>
+</svg>

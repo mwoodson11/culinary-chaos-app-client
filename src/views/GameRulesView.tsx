@@ -12,7 +12,7 @@ import {
 } from "@mui/material";
 import { useGameSessionStore } from "../store/gameSessionStore";
 import type { GameType } from "../types/game";
-import { formatRecipeNames } from "../utils/formatRecipeNames";
+import { getGameTypeName } from "../utils/getGameTypeName";
 
 const RULES = [
   "Buy ingredients and tools from the Store to complete your recipe.",
@@ -26,6 +26,72 @@ const GAME_TYPE_VERB: Record<GameType, string> = {
   mixing: "mix",
   design: "decorate",
 };
+
+// Generic, non-revealing description of what's being made — never the
+// specific recipe/shape name, which stays hidden until unlocked in-game.
+const GAME_TYPE_DESCRIPTION: Record<GameType, string> = {
+  baking: "You'll be baking a dessert!",
+  mixing: "You'll be mixing a cocktail!",
+  design: "You'll be decorating cookies!",
+};
+
+// Generic category art (not the specific dish/shape) — placeholder until
+// real photography is available, same convention as recipe-images.
+const GAME_TYPE_IMAGE: Record<GameType, string> = {
+  baking: "/challenge-images/dessert.svg",
+  mixing: "/challenge-images/cocktail.svg",
+  design: "/challenge-images/cookies.svg",
+};
+
+// Nobody — host included — gets to see what's actually being made here;
+// that stays hidden until unlocked in-game (Recipe/Designs/Store tabs).
+// This renders the "mystery" placeholder: the challenge (game type) name,
+// a generic description, and one "?" per item being made (multiple for
+// Design Game).
+function ChallengeReveal({ gameType, count }: { gameType: GameType | null; count: number }) {
+  const challengeName = getGameTypeName(gameType);
+
+  return (
+    <Stack spacing={1.5} alignItems="center">
+      <Typography variant="h5" fontWeight={700} color="primary">
+        {challengeName}
+      </Typography>
+      <Typography variant="body2" color="text.secondary">
+        {gameType ? GAME_TYPE_DESCRIPTION[gameType] : ""}
+      </Typography>
+      {gameType && (
+        <Box
+          component="img"
+          src={GAME_TYPE_IMAGE[gameType]}
+          alt={GAME_TYPE_DESCRIPTION[gameType]}
+          sx={{ width: 160, borderRadius: 2, display: "block" }}
+        />
+      )}
+      <Stack direction="row" spacing={1} flexWrap="wrap" justifyContent="center">
+        {Array.from({ length: Math.max(count, 1) }).map((_, index) => (
+          <Box
+            key={index}
+            sx={{
+              width: 48,
+              height: 48,
+              borderRadius: 2,
+              border: 2,
+              borderColor: "primary.main",
+              bgcolor: "action.selected",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <Typography variant="h5" color="primary" fontWeight={700}>
+              ?
+            </Typography>
+          </Box>
+        ))}
+      </Stack>
+    </Stack>
+  );
+}
 
 export default function GameRulesView() {
   const navigate = useNavigate();
@@ -42,7 +108,6 @@ export default function GameRulesView() {
   );
 
   const isHost = role === "host";
-  const recipeNames = formatRecipeNames(selectedRecipe);
 
   useEffect(() => {
     if (gameLive) navigate("/game/play");
@@ -71,9 +136,7 @@ export default function GameRulesView() {
           <Typography variant="overline" color="text.secondary">
             Today you will {gameType ? GAME_TYPE_VERB[gameType] : ""}
           </Typography>
-          <Typography variant="h4" fontWeight={700}>
-            {recipeNames}
-          </Typography>
+          <ChallengeReveal gameType={gameType} count={selectedRecipe.length} />
           {isHost ? (
             <Button variant="contained" size="large" onClick={advanceToRules}>
               Next: Rules
@@ -112,16 +175,8 @@ export default function GameRulesView() {
 
       {rulesStep === "countdown" && (
         <>
-          {isHost ? (
-            <>
-              <Typography variant="overline" color="text.secondary">
-                Today you are making
-              </Typography>
-              <Typography variant="h5" fontWeight={700}>
-                {recipeNames}
-              </Typography>
-            </>
-          ) : (
+          <ChallengeReveal gameType={gameType} count={selectedRecipe.length} />
+          {!isHost && (
             <Typography variant="body1" color="text.secondary">
               Get ready, {username}!
             </Typography>
@@ -145,7 +200,7 @@ export default function GameRulesView() {
             </Typography>
           </Box>
 
-          {isHost ? (
+          {isHost && (
             <Stack direction="row" spacing={1}>
               {players.map((player) => (
                 <Avatar key={player} sx={{ width: 32, height: 32 }}>
@@ -153,15 +208,6 @@ export default function GameRulesView() {
                 </Avatar>
               ))}
             </Stack>
-          ) : (
-            <>
-              <Typography variant="overline" color="text.secondary">
-                You are making
-              </Typography>
-              <Typography variant="h5" fontWeight={700}>
-                {recipeNames}
-              </Typography>
-            </>
           )}
         </>
       )}

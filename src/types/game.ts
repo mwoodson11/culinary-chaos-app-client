@@ -18,6 +18,10 @@ export interface RecipeOption {
   name: string;
 }
 
+export interface RecipeCatalogEntry extends RecipeOption {
+  image: string;
+}
+
 export type RulesStep = "intro" | "rules" | "countdown";
 
 export interface TimerState {
@@ -28,12 +32,22 @@ export interface TimerState {
 export interface Ingredient {
   id: string;
   name: string;
+  quantity: string;
 }
 
 export interface PlayerUnlocks {
   ingredients: string[];
   designs: string[];
   icing: boolean;
+}
+
+export type StoreItemCategory = "ingredient" | "tool";
+
+export interface StoreItem {
+  id: string;
+  name: string;
+  category: StoreItemCategory;
+  price: number;
 }
 
 export const GAME_TYPE_OPTIONS: GameTypeOption[] = [

@@ -1,4 +1,6 @@
 import { create } from "zustand";
+import { DESIGN_PRICE, ICING_PRICE } from "../data/designSteps";
+import { DEFAULT_STOCK } from "../data/storeItems";
 import { socket } from "../socket";
 import type {
   GameSettings,
@@ -7,6 +9,7 @@ import type {
   RecipeOption,
   Role,
   RulesStep,
+  StoreItem,
   TimerState,
 } from "../types/game";
 
@@ -50,6 +53,8 @@ interface GameSessionState {
   playerPoints: Record<string, number>;
   timerState: TimerState;
   unlocks: PlayerUnlocks;
+  inventory: StoreItem[];
+  storeQuantities: Record<string, number>;
   createGame: (gameType: GameType) => void;
   joinGame: (username: string, gameid: string) => void;
   clearUsernameTaken: () => void;
@@ -61,7 +66,10 @@ interface GameSessionState {
   advanceToCountdown: () => void;
   requestTimerState: () => void;
   requestPlayerStatus: () => void;
-  toggleIngredientCollected: (ingredientId: string) => void;
+  requestStoreState: () => void;
+  purchaseItem: (item: StoreItem) => void;
+  purchaseIcing: () => void;
+  purchaseDesign: (designId: string) => void;
 }
 
 export const useGameSessionStore = create<GameSessionState>((set, get) => {
@@ -123,6 +131,25 @@ export const useGameSessionStore = create<GameSessionState>((set, get) => {
     }));
   });
 
+  socket.on("storeUpdate", (payload: { quantities: Record<string, number> }) => {
+    set({ storeQuantities: payload.quantities });
+  });
+
+  socket.on(
+    "inventoryUpdate",
+    (payload: { username: string; inventory: StoreItem[]; unlocks: PlayerUnlocks }) => {
+      set({ inventory: payload.inventory, unlocks: payload.unlocks });
+    },
+  );
+
+  socket.on("icingUnlocked", (payload: { username: string; unlocks: PlayerUnlocks }) => {
+    set({ unlocks: payload.unlocks });
+  });
+
+  socket.on("designUnlocked", (payload: { username: string; unlocks: PlayerUnlocks }) => {
+    set({ unlocks: payload.unlocks });
+  });
+
   return {
     gameid: null,
     gameType: null,
@@ -139,6 +166,8 @@ export const useGameSessionStore = create<GameSessionState>((set, get) => {
     playerPoints: {},
     timerState: DEFAULT_TIMER_STATE,
     unlocks: DEFAULT_UNLOCKS,
+    inventory: [],
+    storeQuantities: {},
     createGame: (gameType) => {
       set({ role: "host", usernameTaken: false });
       socket.emit("createGame", { gameType });
@@ -174,6 +203,8 @@ export const useGameSessionStore = create<GameSessionState>((set, get) => {
         selectedRecipe: [],
         gameSettings: DEFAULT_GAME_SETTINGS,
         unlocks: DEFAULT_UNLOCKS,
+        inventory: [],
+        storeQuantities: {},
       });
     },
     startGame: () => {
@@ -196,19 +227,24 @@ export const useGameSessionStore = create<GameSessionState>((set, get) => {
     requestPlayerStatus: () => {
       socket.emit("getPlayerStatus", { gameid: get().gameid });
     },
-    // Temporary debug trigger standing in for real Store purchasing (feature 08).
-    toggleIngredientCollected: (ingredientId) => {
-      set((state) => {
-        const collected = state.unlocks.ingredients.includes(ingredientId);
-        return {
-          unlocks: {
-            ...state.unlocks,
-            ingredients: collected
-              ? state.unlocks.ingredients.filter((id) => id !== ingredientId)
-              : [...state.unlocks.ingredients, ingredientId],
-          },
-        };
-      });
+    requestStoreState: () => {
+      socket.emit("requestStoreState", { gameid: get().gameid });
+    },
+    purchaseItem: (item) => {
+      const { gameid, username, points, storeQuantities } = get();
+      const stock = storeQuantities[item.id] ?? DEFAULT_STOCK;
+      if (points < item.price || stock <= 0) return;
+      socket.emit("purchaseItem", { gameid, username, item });
+    },
+    purchaseIcing: () => {
+      const { gameid, username, points, unlocks } = get();
+      if (points < ICING_PRICE || unlocks.icing) return;
+      socket.emit("purchaseIcing", { gameid, username });
+    },
+    purchaseDesign: (designId) => {
+      const { gameid, username, points, unlocks } = get();
+      if (points < DESIGN_PRICE || unlocks.designs.includes(designId)) return;
+      socket.emit("purchaseDesign", { gameid, username, designId });
     },
   };
 });

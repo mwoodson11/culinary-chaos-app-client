@@ -1,25 +1,32 @@
 import CheckCircleIcon from "@mui/icons-material/CheckCircle";
 import CookieIcon from "@mui/icons-material/Cookie";
 import LocalBarIcon from "@mui/icons-material/LocalBar";
+import LockIcon from "@mui/icons-material/Lock";
 import PaletteIcon from "@mui/icons-material/Palette";
 import RadioButtonUncheckedIcon from "@mui/icons-material/RadioButtonUnchecked";
 import {
   Alert,
+  Avatar,
   Box,
-  ButtonBase,
+  Button,
+  Chip,
   LinearProgress,
   List,
   ListItem,
+  ListItemAvatar,
   ListItemIcon,
   ListItemText,
   Stack,
   Typography,
 } from "@mui/material";
 import type { ReactElement } from "react";
-import { RECIPE_INGREDIENTS } from "../data/recipeIngredients";
+import { DESIGN_GAME_STEPS, ICING_PRICE, ICING_TYPES } from "../data/designSteps";
+import { getRecipeImage } from "../data/recipes";
 import { useGameSessionStore } from "../store/gameSessionStore";
-import type { GameType, Ingredient } from "../types/game";
+import type { GameType } from "../types/game";
 import { formatRecipeNames } from "../utils/formatRecipeNames";
+import { getGameTypeName } from "../utils/getGameTypeName";
+import { getRequiredIngredients } from "../utils/getRequiredIngredients";
 
 const GAME_TYPE_ICON: Record<GameType, ReactElement> = {
   baking: <CookieIcon sx={{ fontSize: 56 }} color="primary" />,
@@ -27,27 +34,23 @@ const GAME_TYPE_ICON: Record<GameType, ReactElement> = {
   design: <PaletteIcon sx={{ fontSize: 56 }} color="primary" />,
 };
 
-function getRequiredIngredients(recipeIds: string[]): Ingredient[] {
-  const byId = new Map<string, Ingredient>();
-  for (const recipeId of recipeIds) {
-    for (const ingredient of RECIPE_INGREDIENTS[recipeId] ?? []) {
-      byId.set(ingredient.id, ingredient);
-    }
-  }
-  return [...byId.values()];
-}
-
 export default function RecipeTab() {
   const gameType = useGameSessionStore((state) => state.gameType);
   const selectedRecipe = useGameSessionStore((state) => state.selectedRecipe);
   const collectedIngredients = useGameSessionStore(
     (state) => state.unlocks.ingredients,
   );
-  const toggleIngredientCollected = useGameSessionStore(
-    (state) => state.toggleIngredientCollected,
-  );
+  const points = useGameSessionStore((state) => state.points);
+  const icingUnlocked = useGameSessionStore((state) => state.unlocks.icing);
+  const purchaseIcing = useGameSessionStore((state) => state.purchaseIcing);
 
-  const recipeNames = formatRecipeNames(selectedRecipe);
+  // Design Game shapes stay a mystery on this tab too — only the game mode
+  // name shows here; the specific design is revealed in the Designs tab
+  // once purchased.
+  const headerText =
+    gameType === "design"
+      ? getGameTypeName(gameType)
+      : formatRecipeNames(selectedRecipe) || "No recipe selected";
   const requiredIngredients = getRequiredIngredients(
     selectedRecipe.map((recipe) => recipe.id),
   );
@@ -60,10 +63,32 @@ export default function RecipeTab() {
   return (
     <Stack spacing={2} sx={{ textAlign: "left" }}>
       <Stack alignItems="center" spacing={1}>
-        {gameType && GAME_TYPE_ICON[gameType]}
         <Typography variant="h6" component="h2" fontWeight={700} textAlign="center">
-          {recipeNames || "No recipe selected"}
+          {headerText}
         </Typography>
+
+        {(selectedRecipe.length === 0 || gameType === "design") &&
+          gameType &&
+          GAME_TYPE_ICON[gameType]}
+
+        {selectedRecipe.length === 1 && gameType && gameType !== "design" && (
+          <Box sx={{ width: "100%", maxWidth: 320 }}>
+            <Box
+              component="img"
+              src={getRecipeImage(gameType, selectedRecipe[0].id)}
+              alt={selectedRecipe[0].name}
+              sx={{ width: "100%", borderRadius: 2, display: "block" }}
+            />
+            <Typography
+              variant="caption"
+              color="text.secondary"
+              textAlign="center"
+              sx={{ display: "block", mt: 0.5 }}
+            >
+              Reference image
+            </Typography>
+          </Box>
+        )}
       </Stack>
 
       {isComplete && (
@@ -94,43 +119,107 @@ export default function RecipeTab() {
         {requiredIngredients.map((ingredient) => {
           const collected = collectedIngredients.includes(ingredient.id);
           return (
-            <ListItem key={ingredient.id} disableGutters disablePadding sx={{ mb: 1 }}>
-              <ButtonBase
-                onClick={() => toggleIngredientCollected(ingredient.id)}
-                sx={{
-                  width: "100%",
-                  justifyContent: "flex-start",
-                  px: 1.5,
-                  py: 1,
-                  border: 1,
-                  borderColor: collected ? "success.main" : "divider",
-                  borderRadius: 2,
-                  overflow: "hidden",
-                }}
-              >
-                <ListItemIcon sx={{ minWidth: 36 }}>
-                  {collected ? (
-                    <CheckCircleIcon color="success" />
-                  ) : (
-                    <RadioButtonUncheckedIcon color="disabled" />
-                  )}
-                </ListItemIcon>
-                <ListItemText
-                  primary={ingredient.name}
-                  slotProps={{
-                    primary: {
-                      sx: {
-                        color: collected ? "success.main" : "text.primary",
-                        textDecoration: collected ? "line-through" : "none",
-                      },
+            <ListItem
+              key={ingredient.id}
+              disableGutters
+              sx={{
+                mb: 1,
+                px: 1.5,
+                py: 1,
+                border: 1,
+                borderColor: collected ? "success.main" : "divider",
+                borderRadius: 2,
+              }}
+            >
+              <ListItemIcon sx={{ minWidth: 36 }}>
+                {collected ? (
+                  <CheckCircleIcon color="success" />
+                ) : (
+                  <RadioButtonUncheckedIcon color="disabled" />
+                )}
+              </ListItemIcon>
+              <ListItemText
+                primary={ingredient.name}
+                secondary={ingredient.quantity}
+                slotProps={{
+                  primary: {
+                    sx: {
+                      color: collected ? "success.main" : "text.primary",
+                      textDecoration: collected ? "line-through" : "none",
                     },
-                  }}
-                />
-              </ButtonBase>
+                  },
+                  secondary: {
+                    sx: {
+                      textDecoration: collected ? "line-through" : "none",
+                    },
+                  },
+                }}
+              />
             </ListItem>
           );
         })}
       </List>
+
+      {gameType === "design" && (
+        <>
+          <Box>
+            <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+              Steps
+            </Typography>
+            <List disablePadding>
+              {DESIGN_GAME_STEPS.map((step, index) => (
+                <ListItem key={step} disableGutters sx={{ alignItems: "flex-start" }}>
+                  <ListItemAvatar sx={{ minWidth: 36 }}>
+                    <Avatar
+                      sx={{ width: 24, height: 24, fontSize: 13, bgcolor: "primary.main" }}
+                    >
+                      {index + 1}
+                    </Avatar>
+                  </ListItemAvatar>
+                  <ListItemText primary={step} />
+                </ListItem>
+              ))}
+            </List>
+          </Box>
+
+          <Box
+            sx={{
+              border: 1,
+              borderColor: "divider",
+              borderRadius: 2,
+              p: 2,
+              textAlign: "center",
+            }}
+          >
+            {icingUnlocked ? (
+              <Stack spacing={1} alignItems="center">
+                <Typography variant="body2" fontWeight={700}>
+                  Icing recipes unlocked
+                </Typography>
+                <Stack direction="row" spacing={1} flexWrap="wrap" justifyContent="center">
+                  {ICING_TYPES.map((type) => (
+                    <Chip key={type} label={type} size="small" />
+                  ))}
+                </Stack>
+              </Stack>
+            ) : (
+              <Stack spacing={1.5} alignItems="center">
+                <LockIcon color="disabled" />
+                <Typography variant="body2" color="text.secondary">
+                  Unlock icing recipes to see {ICING_TYPES.join(", ")}.
+                </Typography>
+                <Button
+                  variant="contained"
+                  disabled={points < ICING_PRICE}
+                  onClick={purchaseIcing}
+                >
+                  Unlock icing ({ICING_PRICE} pts)
+                </Button>
+              </Stack>
+            )}
+          </Box>
+        </>
+      )}
     </Stack>
   );
 }

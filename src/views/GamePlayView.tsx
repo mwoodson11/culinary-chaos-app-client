@@ -12,7 +12,9 @@ import {
   Typography,
 } from "@mui/material";
 import { useEffect, useState, type ReactElement } from "react";
+import DesignsTab from "../components/DesignsTab";
 import RecipeTab from "../components/RecipeTab";
+import StoreTab from "../components/StoreTab";
 import { useGameSessionStore } from "../store/gameSessionStore";
 import { formatRecipeNames } from "../utils/formatRecipeNames";
 
@@ -124,16 +126,8 @@ export default function GamePlayView() {
 
       <Box sx={{ flex: 1, p: 2 }}>
         {activeTab === "recipe" && <RecipeTab />}
-        {activeTab === "designs" && (
-          <Typography variant="body2" color="text.secondary" textAlign="center">
-            Cake designs coming soon.
-          </Typography>
-        )}
-        {activeTab === "store" && (
-          <Typography variant="body2" color="text.secondary" textAlign="center">
-            The store is coming soon.
-          </Typography>
-        )}
+        {activeTab === "designs" && <DesignsTab />}
+        {activeTab === "store" && <StoreTab />}
         {activeTab === "minigames" && (
           <Typography variant="body2" color="text.secondary" textAlign="center">
             Minigames are coming soon.

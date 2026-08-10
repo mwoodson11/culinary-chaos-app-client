@@ -2,27 +2,22 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { GameType, RecipeOption } from "../types/game";
 
-const { toggleIngredientCollectedMock, storeState } = vi.hoisted(() => ({
-  toggleIngredientCollectedMock: vi.fn(),
+const { purchaseIcingMock, storeState } = vi.hoisted(() => ({
+  purchaseIcingMock: vi.fn(),
   storeState: {
     gameType: "baking" as GameType | null,
     selectedRecipe: [{ id: "cosmopolitan", name: "Cosmopolitan" }] as RecipeOption[],
     unlocks: { ingredients: [] as string[], designs: [] as string[], icing: false },
+    points: 100,
   },
 }));
 
 vi.mock("../store/gameSessionStore", () => ({
   useGameSessionStore: (
     selector: (
-      state: typeof storeState & {
-        toggleIngredientCollected: typeof toggleIngredientCollectedMock;
-      },
+      state: typeof storeState & { purchaseIcing: typeof purchaseIcingMock },
     ) => unknown,
-  ) =>
-    selector({
-      ...storeState,
-      toggleIngredientCollected: toggleIngredientCollectedMock,
-    }),
+  ) => selector({ ...storeState, purchaseIcing: purchaseIcingMock }),
 }));
 
 import RecipeTab from "./RecipeTab";
@@ -33,6 +28,7 @@ describe("RecipeTab", () => {
     storeState.gameType = "baking";
     storeState.selectedRecipe = [{ id: "cosmopolitan", name: "Cosmopolitan" }];
     storeState.unlocks = { ingredients: [], designs: [], icing: false };
+    storeState.points = 100;
   });
 
   it("shows the recipe name and full ingredient checklist, all unchecked", () => {
@@ -46,12 +42,13 @@ describe("RecipeTab", () => {
     expect(screen.getByText("0/4 collected")).toBeInTheDocument();
   });
 
-  it("clicking an ingredient row calls toggleIngredientCollected with its id", () => {
+  it("shows each ingredient's quantity alongside its name", () => {
     render(<RecipeTab />);
 
-    fireEvent.click(screen.getByText("Vodka"));
-
-    expect(toggleIngredientCollectedMock).toHaveBeenCalledWith("vodka");
+    expect(screen.getByText("1½ oz")).toBeInTheDocument();
+    expect(screen.getByText("1 oz")).toBeInTheDocument();
+    expect(screen.getByText("¾ oz")).toBeInTheDocument();
+    expect(screen.getByText("½ oz fresh")).toBeInTheDocument();
   });
 
   it("reflects collected ingredients in the progress counter", () => {
@@ -103,5 +100,100 @@ describe("RecipeTab", () => {
     // coloring, star adds yellow icing + edible glitter -> 8 distinct total.
     expect(screen.getByText("0/8 collected")).toBeInTheDocument();
     expect(screen.getAllByText("Flour").length).toBe(1);
+  });
+
+  it("shows the game mode name instead of the design names for a Design Game", () => {
+    storeState.gameType = "design";
+    storeState.selectedRecipe = [
+      { id: "snowman", name: "Snowman" },
+      { id: "star", name: "Star" },
+    ];
+    render(<RecipeTab />);
+
+    expect(screen.getByText("Design Game")).toBeInTheDocument();
+    expect(screen.queryByText("Snowman")).not.toBeInTheDocument();
+    expect(screen.queryByText("Star")).not.toBeInTheDocument();
+    expect(screen.queryByText("Snowman & Star")).not.toBeInTheDocument();
+  });
+
+  it("still shows the actual recipe name as the header outside a Design Game", () => {
+    render(<RecipeTab />);
+
+    expect(screen.getByRole("heading", { name: "Cosmopolitan" })).toBeInTheDocument();
+  });
+
+  it("shows a placeholder dish image with a caption for a single selected recipe", () => {
+    render(<RecipeTab />);
+
+    const image = screen.getByRole("img", { name: "Cosmopolitan" });
+    expect(image).toHaveAttribute("src", "/recipe-images/placeholder.svg");
+    expect(screen.getByText("Reference image")).toBeInTheDocument();
+  });
+
+  it("shows the generic game-type icon instead of a dish image in a Design Game (Designs tab owns the image reveal)", () => {
+    storeState.gameType = "design";
+    storeState.selectedRecipe = [
+      { id: "snowman", name: "Snowman" },
+      { id: "star", name: "Star" },
+    ];
+    render(<RecipeTab />);
+
+    expect(screen.queryByRole("img", { name: "Snowman" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("img", { name: "Star" })).not.toBeInTheDocument();
+    expect(screen.getByTestId("PaletteIcon")).toBeInTheDocument();
+  });
+
+  it("does not show the Steps or icing unlock section outside a Design Game", () => {
+    render(<RecipeTab />);
+
+    expect(screen.queryByText("Steps")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Unlock icing/)).not.toBeInTheDocument();
+  });
+
+  it("shows the numbered Steps list and a locked icing panel for a Design Game", () => {
+    storeState.gameType = "design";
+    storeState.selectedRecipe = [{ id: "snowman", name: "Snowman" }];
+    render(<RecipeTab />);
+
+    expect(screen.getByText("Steps")).toBeInTheDocument();
+    expect(screen.getByText(/Cream softened butter with sugar\./)).toBeInTheDocument();
+    expect(
+      screen.getByText("Unlock icing recipes to see Royal, Glaze, Buttercream."),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Unlock icing (100 pts)" }),
+    ).toBeInTheDocument();
+  });
+
+  it("disables the icing unlock button when the player can't afford it", () => {
+    storeState.gameType = "design";
+    storeState.selectedRecipe = [{ id: "snowman", name: "Snowman" }];
+    storeState.points = 50;
+    render(<RecipeTab />);
+
+    expect(screen.getByRole("button", { name: "Unlock icing (100 pts)" })).toBeDisabled();
+  });
+
+  it("calls purchaseIcing when the unlock button is clicked", () => {
+    storeState.gameType = "design";
+    storeState.selectedRecipe = [{ id: "snowman", name: "Snowman" }];
+    render(<RecipeTab />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Unlock icing (100 pts)" }));
+
+    expect(purchaseIcingMock).toHaveBeenCalled();
+  });
+
+  it("shows unlocked icing types instead of the lock panel once unlocked", () => {
+    storeState.gameType = "design";
+    storeState.selectedRecipe = [{ id: "snowman", name: "Snowman" }];
+    storeState.unlocks = { ingredients: [], designs: [], icing: true };
+    render(<RecipeTab />);
+
+    expect(screen.getByText("Icing recipes unlocked")).toBeInTheDocument();
+    expect(screen.getByText("Royal")).toBeInTheDocument();
+    expect(screen.getByText("Glaze")).toBeInTheDocument();
+    expect(screen.getByText("Buttercream")).toBeInTheDocument();
+    expect(screen.queryByText(/Unlock icing/)).not.toBeInTheDocument();
   });
 });

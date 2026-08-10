@@ -38,6 +38,8 @@ describe("gameSessionStore", () => {
       playerPoints: {},
       timerState: DEFAULT_TIMER_STATE,
       unlocks: DEFAULT_UNLOCKS,
+      inventory: [],
+      storeQuantities: {},
     });
     vi.clearAllMocks();
   });
@@ -135,6 +137,8 @@ describe("gameSessionStore", () => {
       selectedRecipe: [{ id: "layer-cake", name: "Layer Cake" }],
       gameSettings: { gameTimeMinutes: 15, startingPoints: 200 },
       unlocks: { ingredients: ["flour"], designs: [], icing: false },
+      inventory: [{ id: "flour", name: "Flour", category: "ingredient", price: 15 }],
+      storeQuantities: { flour: 9 },
     });
 
     useGameSessionStore.getState().leaveGame();
@@ -147,6 +151,8 @@ describe("gameSessionStore", () => {
       DEFAULT_GAME_SETTINGS,
     );
     expect(useGameSessionStore.getState().unlocks).toEqual(DEFAULT_UNLOCKS);
+    expect(useGameSessionStore.getState().inventory).toEqual([]);
+    expect(useGameSessionStore.getState().storeQuantities).toEqual({});
   });
 
   it("startGame emits startGame with gameid, recipe, and settings", () => {
@@ -276,23 +282,184 @@ describe("gameSessionStore", () => {
     });
   });
 
-  it("toggleIngredientCollected adds an ingredient id that isn't collected yet", () => {
-    useGameSessionStore.getState().toggleIngredientCollected("flour");
-
-    expect(useGameSessionStore.getState().unlocks.ingredients).toEqual([
-      "flour",
-    ]);
+  it("requestStoreState emits requestStoreState with gameid", () => {
+    useGameSessionStore.setState({ gameid: "1001" });
+    useGameSessionStore.getState().requestStoreState();
+    expect(socket.emit).toHaveBeenCalledWith("requestStoreState", {
+      gameid: "1001",
+    });
   });
 
-  it("toggleIngredientCollected removes an ingredient id that's already collected", () => {
-    useGameSessionStore.setState({
-      unlocks: { ingredients: ["flour", "sugar"], designs: [], icing: false },
+  it("sets storeQuantities when the server emits storeUpdate", () => {
+    listeners.get("storeUpdate")?.({ quantities: { flour: 4 } });
+    expect(useGameSessionStore.getState().storeQuantities).toEqual({
+      flour: 4,
+    });
+  });
+
+  it("sets inventory and unlocks when the server emits inventoryUpdate", () => {
+    const item = { id: "flour", name: "Flour", category: "ingredient", price: 15 };
+    listeners.get("inventoryUpdate")?.({
+      username: "John",
+      inventory: [item],
+      unlocks: { ingredients: ["flour"], designs: [], icing: false },
     });
 
-    useGameSessionStore.getState().toggleIngredientCollected("flour");
+    expect(useGameSessionStore.getState().inventory).toEqual([item]);
+    expect(useGameSessionStore.getState().unlocks).toEqual({
+      ingredients: ["flour"],
+      designs: [],
+      icing: false,
+    });
+  });
 
-    expect(useGameSessionStore.getState().unlocks.ingredients).toEqual([
-      "sugar",
-    ]);
+  it("purchaseItem emits purchaseItem when the player can afford it and stock remains", () => {
+    useGameSessionStore.setState({
+      gameid: "1001",
+      username: "John",
+      points: 100,
+      storeQuantities: { flour: 5 },
+    });
+    const item = { id: "flour", name: "Flour", category: "ingredient" as const, price: 15 };
+
+    useGameSessionStore.getState().purchaseItem(item);
+
+    expect(socket.emit).toHaveBeenCalledWith("purchaseItem", {
+      gameid: "1001",
+      username: "John",
+      item,
+    });
+  });
+
+  it("purchaseItem does not emit when the player cannot afford the item", () => {
+    useGameSessionStore.setState({ gameid: "1001", username: "John", points: 10 });
+    const item = { id: "flour", name: "Flour", category: "ingredient" as const, price: 15 };
+
+    useGameSessionStore.getState().purchaseItem(item);
+
+    expect(socket.emit).not.toHaveBeenCalledWith("purchaseItem", expect.anything());
+  });
+
+  it("purchaseItem does not emit when the item is out of stock", () => {
+    useGameSessionStore.setState({
+      gameid: "1001",
+      username: "John",
+      points: 100,
+      storeQuantities: { flour: 0 },
+    });
+    const item = { id: "flour", name: "Flour", category: "ingredient" as const, price: 15 };
+
+    useGameSessionStore.getState().purchaseItem(item);
+
+    expect(socket.emit).not.toHaveBeenCalledWith("purchaseItem", expect.anything());
+  });
+
+  it("purchaseItem treats an item with no recorded stock as fully stocked", () => {
+    useGameSessionStore.setState({
+      gameid: "1001",
+      username: "John",
+      points: 100,
+      storeQuantities: {},
+    });
+    const item = { id: "whisk", name: "Whisk", category: "tool" as const, price: 15 };
+
+    useGameSessionStore.getState().purchaseItem(item);
+
+    expect(socket.emit).toHaveBeenCalledWith("purchaseItem", {
+      gameid: "1001",
+      username: "John",
+      item,
+    });
+  });
+
+  it("sets unlocks when the server emits icingUnlocked", () => {
+    listeners.get("icingUnlocked")?.({
+      username: "John",
+      unlocks: { ingredients: [], designs: [], icing: true },
+    });
+
+    expect(useGameSessionStore.getState().unlocks).toEqual({
+      ingredients: [],
+      designs: [],
+      icing: true,
+    });
+  });
+
+  it("purchaseIcing emits purchaseIcing when the player can afford it and hasn't unlocked yet", () => {
+    useGameSessionStore.setState({ gameid: "1001", username: "John", points: 100 });
+
+    useGameSessionStore.getState().purchaseIcing();
+
+    expect(socket.emit).toHaveBeenCalledWith("purchaseIcing", {
+      gameid: "1001",
+      username: "John",
+    });
+  });
+
+  it("purchaseIcing does not emit when the player cannot afford it", () => {
+    useGameSessionStore.setState({ gameid: "1001", username: "John", points: 50 });
+
+    useGameSessionStore.getState().purchaseIcing();
+
+    expect(socket.emit).not.toHaveBeenCalledWith("purchaseIcing", expect.anything());
+  });
+
+  it("purchaseIcing does not emit when icing is already unlocked", () => {
+    useGameSessionStore.setState({
+      gameid: "1001",
+      username: "John",
+      points: 200,
+      unlocks: { ingredients: [], designs: [], icing: true },
+    });
+
+    useGameSessionStore.getState().purchaseIcing();
+
+    expect(socket.emit).not.toHaveBeenCalledWith("purchaseIcing", expect.anything());
+  });
+
+  it("sets unlocks when the server emits designUnlocked", () => {
+    listeners.get("designUnlocked")?.({
+      username: "John",
+      unlocks: { ingredients: [], designs: ["snowman"], icing: false },
+    });
+
+    expect(useGameSessionStore.getState().unlocks).toEqual({
+      ingredients: [],
+      designs: ["snowman"],
+      icing: false,
+    });
+  });
+
+  it("purchaseDesign emits purchaseDesign when the player can afford it and hasn't unlocked yet", () => {
+    useGameSessionStore.setState({ gameid: "1001", username: "John", points: 100 });
+
+    useGameSessionStore.getState().purchaseDesign("snowman");
+
+    expect(socket.emit).toHaveBeenCalledWith("purchaseDesign", {
+      gameid: "1001",
+      username: "John",
+      designId: "snowman",
+    });
+  });
+
+  it("purchaseDesign does not emit when the player cannot afford it", () => {
+    useGameSessionStore.setState({ gameid: "1001", username: "John", points: 50 });
+
+    useGameSessionStore.getState().purchaseDesign("snowman");
+
+    expect(socket.emit).not.toHaveBeenCalledWith("purchaseDesign", expect.anything());
+  });
+
+  it("purchaseDesign does not emit when that design is already unlocked", () => {
+    useGameSessionStore.setState({
+      gameid: "1001",
+      username: "John",
+      points: 200,
+      unlocks: { ingredients: [], designs: ["snowman"], icing: false },
+    });
+
+    useGameSessionStore.getState().purchaseDesign("snowman");
+
+    expect(socket.emit).not.toHaveBeenCalledWith("purchaseDesign", expect.anything());
   });
 });

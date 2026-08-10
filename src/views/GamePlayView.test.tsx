@@ -5,12 +5,12 @@ import type { GameType, RecipeOption, Role, TimerState } from "../types/game";
 const {
   requestTimerStateMock,
   requestPlayerStatusMock,
-  toggleIngredientCollectedMock,
+  requestStoreStateMock,
   storeState,
 } = vi.hoisted(() => ({
   requestTimerStateMock: vi.fn(),
   requestPlayerStatusMock: vi.fn(),
-  toggleIngredientCollectedMock: vi.fn(),
+  requestStoreStateMock: vi.fn(),
   storeState: {
     role: "player" as Role | null,
     username: "John" as string | null,
@@ -21,6 +21,7 @@ const {
     points: 100,
     timerState: { timeRemaining: 125, isRunning: true } as TimerState,
     unlocks: { ingredients: [] as string[], designs: [] as string[], icing: false },
+    storeQuantities: {} as Record<string, number>,
   },
 }));
 
@@ -30,7 +31,8 @@ vi.mock("../store/gameSessionStore", () => ({
       state: typeof storeState & {
         requestTimerState: typeof requestTimerStateMock;
         requestPlayerStatus: typeof requestPlayerStatusMock;
-        toggleIngredientCollected: typeof toggleIngredientCollectedMock;
+        requestStoreState: typeof requestStoreStateMock;
+        purchaseItem: () => void;
       },
     ) => unknown,
   ) =>
@@ -38,7 +40,8 @@ vi.mock("../store/gameSessionStore", () => ({
       ...storeState,
       requestTimerState: requestTimerStateMock,
       requestPlayerStatus: requestPlayerStatusMock,
-      toggleIngredientCollected: toggleIngredientCollectedMock,
+      requestStoreState: requestStoreStateMock,
+      purchaseItem: vi.fn(),
     }),
 }));
 
@@ -54,6 +57,7 @@ describe("GamePlayView", () => {
     storeState.points = 100;
     storeState.timerState = { timeRemaining: 125, isRunning: true };
     storeState.unlocks = { ingredients: [], designs: [], icing: false };
+    storeState.storeQuantities = {};
   });
 
   it("requests timer state and player status on mount", () => {
@@ -96,7 +100,7 @@ describe("GamePlayView", () => {
     expect(screen.getAllByText("Layer Cake").length).toBeGreaterThan(0);
 
     fireEvent.click(screen.getByRole("button", { name: "Store" }));
-    expect(screen.getByText("The store is coming soon.")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Store" })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Games" }));
     expect(screen.getByText("Minigames are coming soon.")).toBeInTheDocument();
