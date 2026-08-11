@@ -1,20 +1,28 @@
 import EmojiEventsIcon from "@mui/icons-material/EmojiEvents";
+import Inventory2Icon from "@mui/icons-material/Inventory2";
 import MenuBookIcon from "@mui/icons-material/MenuBook";
 import PaletteIcon from "@mui/icons-material/Palette";
 import ShoppingCartIcon from "@mui/icons-material/ShoppingCart";
 import SportsEsportsIcon from "@mui/icons-material/SportsEsports";
 import {
   Avatar,
+  Badge,
   Box,
   BottomNavigation,
   BottomNavigationAction,
+  IconButton,
+  Snackbar,
   Stack,
   Typography,
 } from "@mui/material";
 import { useEffect, useState, type ReactElement } from "react";
+import ActiveEffectsBar from "../components/ActiveEffectsBar";
 import DesignsTab from "../components/DesignsTab";
+import FreezeOverlay from "../components/FreezeOverlay";
+import InventoryModal from "../components/InventoryModal";
 import RecipeTab from "../components/RecipeTab";
 import StoreTab from "../components/StoreTab";
+import ViewingEyeStatus from "../components/ViewingEyeStatus";
 import { useGameSessionStore } from "../store/gameSessionStore";
 import { formatRecipeNames } from "../utils/formatRecipeNames";
 
@@ -48,6 +56,8 @@ export default function GamePlayView() {
   const selectedRecipe = useGameSessionStore((state) => state.selectedRecipe);
   const points = useGameSessionStore((state) => state.points);
   const timerState = useGameSessionStore((state) => state.timerState);
+  const inventory = useGameSessionStore((state) => state.inventory);
+  const lastGameEvent = useGameSessionStore((state) => state.lastGameEvent);
   const requestTimerState = useGameSessionStore(
     (state) => state.requestTimerState,
   );
@@ -64,6 +74,12 @@ export default function GamePlayView() {
   const recipeNames = formatRecipeNames(selectedRecipe);
   const visibleTabs = TABS.filter((tab) => !tab.designOnly || gameType === "design");
   const [activeTab, setActiveTab] = useState<TabValue>("recipe");
+  const [inventoryOpen, setInventoryOpen] = useState(false);
+  const [snackbarOpen, setSnackbarOpen] = useState(false);
+
+  useEffect(() => {
+    if (lastGameEvent) setSnackbarOpen(true);
+  }, [lastGameEvent]);
 
   if (isHost) {
     return (
@@ -117,12 +133,31 @@ export default function GamePlayView() {
             </Typography>
           </Box>
         </Stack>
-        <Box sx={{ bgcolor: "action.hover", borderRadius: 2, px: 1.5, py: 0.5 }}>
-          <Typography variant="body2" fontWeight={700}>
-            {formatTime(timerState.timeRemaining)}
-          </Typography>
-        </Box>
+        <Stack direction="row" spacing={1} alignItems="center">
+          <IconButton size="small" onClick={() => setInventoryOpen(true)}>
+            <Badge badgeContent={inventory.length} color="primary">
+              <Inventory2Icon />
+            </Badge>
+          </IconButton>
+          <Box sx={{ bgcolor: "action.hover", borderRadius: 2, px: 1.5, py: 0.5 }}>
+            <Typography variant="body2" fontWeight={700}>
+              {formatTime(timerState.timeRemaining)}
+            </Typography>
+          </Box>
+        </Stack>
       </Box>
+
+      <FreezeOverlay />
+      <ActiveEffectsBar />
+      <ViewingEyeStatus />
+      <InventoryModal open={inventoryOpen} onClose={() => setInventoryOpen(false)} />
+      <Snackbar
+        open={snackbarOpen && Boolean(lastGameEvent)}
+        autoHideDuration={4000}
+        onClose={() => setSnackbarOpen(false)}
+        message={lastGameEvent?.message}
+        anchorOrigin={{ vertical: "top", horizontal: "center" }}
+      />
 
       <Box sx={{ flex: 1, p: 2 }}>
         {activeTab === "recipe" && <RecipeTab />}

@@ -1,0 +1,60 @@
+import { Chip, Stack } from "@mui/material";
+import { getBuffDebuffDefinition } from "../data/buffsDebuffs";
+import { useNow } from "../hooks/useNow";
+import { useGameSessionStore } from "../store/gameSessionStore";
+import type { ActiveEffect } from "../types/game";
+import { formatRemaining } from "../utils/formatDuration";
+
+function isActive(effect: ActiveEffect, now: number): boolean {
+  return effect.expiresAt === null || effect.expiresAt > now;
+}
+
+function effectLabel(effect: ActiveEffect, now: number): string {
+  return effect.expiresAt !== null
+    ? `${effect.item.name} · ${formatRemaining(effect.expiresAt, now)}`
+    : `${effect.item.name} ready`;
+}
+
+export default function ActiveEffectsBar() {
+  const activeBuffs = useGameSessionStore((state) => state.activeBuffs);
+  const activeDebuffs = useGameSessionStore((state) => state.activeDebuffs);
+  const now = useNow();
+
+  const buffEffects = Object.values(activeBuffs).filter((effect) => isActive(effect, now));
+  // Freeze has its own full-screen overlay, so it's excluded here to avoid a
+  // redundant chip sitting underneath it.
+  const debuffEffects = Object.values(activeDebuffs).filter(
+    (effect) => effect.item.id !== "freeze" && isActive(effect, now),
+  );
+
+  if (buffEffects.length === 0 && debuffEffects.length === 0) return null;
+
+  return (
+    <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap sx={{ px: 2, pt: 1 }}>
+      {buffEffects.map((effect) => {
+        const Icon = getBuffDebuffDefinition(effect.item.id)?.icon;
+        return (
+          <Chip
+            key={effect.item.id}
+            size="small"
+            color="warning"
+            icon={Icon ? <Icon fontSize="small" /> : undefined}
+            label={effectLabel(effect, now)}
+          />
+        );
+      })}
+      {debuffEffects.map((effect) => {
+        const Icon = getBuffDebuffDefinition(effect.item.id)?.icon;
+        return (
+          <Chip
+            key={effect.item.id}
+            size="small"
+            color="error"
+            icon={Icon ? <Icon fontSize="small" /> : undefined}
+            label={effectLabel(effect, now)}
+          />
+        );
+      })}
+    </Stack>
+  );
+}

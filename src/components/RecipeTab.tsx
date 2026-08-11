@@ -4,6 +4,7 @@ import LocalBarIcon from "@mui/icons-material/LocalBar";
 import LockIcon from "@mui/icons-material/Lock";
 import PaletteIcon from "@mui/icons-material/Palette";
 import RadioButtonUncheckedIcon from "@mui/icons-material/RadioButtonUnchecked";
+import WbSunnyIcon from "@mui/icons-material/WbSunny";
 import {
   Alert,
   Avatar,
@@ -22,9 +23,11 @@ import {
 import type { ReactElement } from "react";
 import { DESIGN_GAME_STEPS, ICING_PRICE, ICING_TYPES } from "../data/designSteps";
 import { getRecipeImage } from "../data/recipes";
+import { useNow } from "../hooks/useNow";
 import { useGameSessionStore } from "../store/gameSessionStore";
 import type { GameType } from "../types/game";
 import { formatRecipeNames } from "../utils/formatRecipeNames";
+import { formatRemaining } from "../utils/formatDuration";
 import { getGameTypeName } from "../utils/getGameTypeName";
 import { getRequiredIngredients } from "../utils/getRequiredIngredients";
 
@@ -43,6 +46,8 @@ export default function RecipeTab() {
   const points = useGameSessionStore((state) => state.points);
   const icingUnlocked = useGameSessionStore((state) => state.unlocks.icing);
   const purchaseIcing = useGameSessionStore((state) => state.purchaseIcing);
+  const solarFlare = useGameSessionStore((state) => state.activeDebuffs["solar-flare"]);
+  const now = useNow();
 
   // Design Game shapes stay a mystery on this tab too — only the game mode
   // name shows here; the specific design is revealed in the Designs tab
@@ -59,6 +64,25 @@ export default function RecipeTab() {
   ).length;
   const totalCount = requiredIngredients.length;
   const isComplete = totalCount > 0 && collectedCount === totalCount;
+
+  const solarFlareActive =
+    solarFlare && (solarFlare.expiresAt === null || solarFlare.expiresAt > now);
+  if (solarFlareActive) {
+    return (
+      <Stack spacing={2} alignItems="center" sx={{ textAlign: "center", py: 6 }}>
+        <WbSunnyIcon sx={{ fontSize: 56 }} color="warning" />
+        <Typography variant="h6" fontWeight={700}>
+          Solar Flare!
+        </Typography>
+        <Typography variant="body2" color="text.secondary">
+          Your recipe is hidden
+          {solarFlare.expiresAt !== null
+            ? ` for ${formatRemaining(solarFlare.expiresAt, now)}.`
+            : "."}
+        </Typography>
+      </Stack>
+    );
+  }
 
   return (
     <Stack spacing={2} sx={{ textAlign: "left" }}>

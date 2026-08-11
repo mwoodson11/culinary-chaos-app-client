@@ -40,6 +40,11 @@ describe("gameSessionStore", () => {
       unlocks: DEFAULT_UNLOCKS,
       inventory: [],
       storeQuantities: {},
+      activeBuffs: {},
+      activeDebuffs: {},
+      lastGameEvent: null,
+      viewingEyeInfo: null,
+      watchedBy: null,
     });
     vi.clearAllMocks();
   });
@@ -461,5 +466,117 @@ describe("gameSessionStore", () => {
     useGameSessionStore.getState().purchaseDesign("snowman");
 
     expect(socket.emit).not.toHaveBeenCalledWith("purchaseDesign", expect.anything());
+  });
+
+  it("useItem emits useItem with gameid, username, and item", () => {
+    useGameSessionStore.setState({ gameid: "1001", username: "John" });
+    const item = { id: "double-points", name: "Double Points", category: "buff" as const, price: 150 };
+
+    useGameSessionStore.getState().useItem(item);
+
+    expect(socket.emit).toHaveBeenCalledWith("useItem", {
+      gameid: "1001",
+      username: "John",
+      item,
+    });
+  });
+
+  it("applyDebuff emits applyDebuff with gameid, target, and debuff", () => {
+    useGameSessionStore.setState({ gameid: "1001" });
+    const debuff = { id: "freeze", name: "Freeze Player", category: "debuff" as const, price: 150 };
+
+    useGameSessionStore.getState().applyDebuff("Mark", debuff);
+
+    expect(socket.emit).toHaveBeenCalledWith("applyDebuff", {
+      gameid: "1001",
+      target: "Mark",
+      debuff,
+    });
+  });
+
+  it("sets activeBuffs and activeDebuffs when the server emits buffApplied", () => {
+    const buff = { id: "haggler", name: "Haggler", category: "buff" as const, price: 100 };
+    listeners.get("buffApplied")?.({
+      username: "John",
+      buff,
+      activeBuffs: { haggler: { item: buff, expiresAt: 1234 } },
+      activeDebuffs: {},
+    });
+
+    expect(useGameSessionStore.getState().activeBuffs).toEqual({
+      haggler: { item: buff, expiresAt: 1234 },
+    });
+    expect(useGameSessionStore.getState().activeDebuffs).toEqual({});
+  });
+
+  it("adds to activeDebuffs when the server emits debuffApplied with outcome applied", () => {
+    const debuff = { id: "freeze", name: "Freeze Player", category: "debuff" as const, price: 150 };
+    listeners.get("debuffApplied")?.({
+      username: "John",
+      sender: "Mark",
+      debuff,
+      outcome: "applied",
+      expiresAt: 5000,
+    });
+
+    expect(useGameSessionStore.getState().activeDebuffs).toEqual({
+      freeze: { item: debuff, expiresAt: 5000, sender: "Mark" },
+    });
+  });
+
+  it("does not touch activeDebuffs when debuffApplied outcome is blocked", () => {
+    const debuff = { id: "freeze", name: "Freeze Player", category: "debuff" as const, price: 150 };
+    listeners.get("debuffApplied")?.({
+      username: "John",
+      sender: "Mark",
+      debuff,
+      outcome: "blocked",
+      expiresAt: null,
+    });
+
+    expect(useGameSessionStore.getState().activeDebuffs).toEqual({});
+  });
+
+  it("does not add an instant debuff (null expiresAt) to activeDebuffs, e.g. Steal Points", () => {
+    const debuff = { id: "steal-points", name: "Steal Points", category: "debuff" as const, price: 100 };
+    listeners.get("debuffApplied")?.({
+      username: "John",
+      sender: "Mark",
+      debuff,
+      outcome: "applied",
+      expiresAt: null,
+    });
+
+    expect(useGameSessionStore.getState().activeDebuffs).toEqual({});
+  });
+
+  it("sets lastGameEvent when the server emits gameEvent", () => {
+    listeners.get("gameEvent")?.({ message: "Mark used Freeze Player on John." });
+
+    expect(useGameSessionStore.getState().lastGameEvent?.message).toBe(
+      "Mark used Freeze Player on John.",
+    );
+  });
+
+  it("sets viewingEyeInfo when the server emits viewingEyePlayerInfo", () => {
+    const payload = {
+      username: "Mark",
+      points: 80,
+      inventory: [],
+      unlocks: { ingredients: [], designs: [], icing: false },
+      expiresAt: 9999,
+    };
+    listeners.get("viewingEyePlayerInfo")?.(payload);
+
+    expect(useGameSessionStore.getState().viewingEyeInfo).toEqual(payload);
+  });
+
+  it("sets watchedBy when the server emits viewingEyeTargetNotified", () => {
+    listeners.get("viewingEyeTargetNotified")?.({ watcher: "Mark", expiresAt: 9999 });
+
+    expect(useGameSessionStore.getState().watchedBy).toEqual({
+      username: "Mark",
+      expiresAt: 9999,
+    });
   });
 });

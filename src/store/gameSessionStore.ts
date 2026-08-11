@@ -3,6 +3,7 @@ import { DESIGN_PRICE, ICING_PRICE } from "../data/designSteps";
 import { DEFAULT_STOCK } from "../data/storeItems";
 import { socket } from "../socket";
 import type {
+  ActiveEffect,
   GameSettings,
   GameType,
   PlayerUnlocks,
@@ -11,6 +12,7 @@ import type {
   RulesStep,
   StoreItem,
   TimerState,
+  ViewingEyeInfo,
 } from "../types/game";
 
 const DEFAULT_GAME_SETTINGS: GameSettings = {
@@ -28,6 +30,11 @@ const DEFAULT_UNLOCKS: PlayerUnlocks = {
   designs: [],
   icing: false,
 };
+
+interface GameEventMessage {
+  message: string;
+  id: number;
+}
 
 interface RoomUpdatePayload {
   gameid: string;
@@ -55,6 +62,11 @@ interface GameSessionState {
   unlocks: PlayerUnlocks;
   inventory: StoreItem[];
   storeQuantities: Record<string, number>;
+  activeBuffs: Record<string, ActiveEffect>;
+  activeDebuffs: Record<string, ActiveEffect>;
+  lastGameEvent: GameEventMessage | null;
+  viewingEyeInfo: ViewingEyeInfo | null;
+  watchedBy: { username: string; expiresAt: number | null } | null;
   createGame: (gameType: GameType) => void;
   joinGame: (username: string, gameid: string) => void;
   clearUsernameTaken: () => void;
@@ -70,6 +82,8 @@ interface GameSessionState {
   purchaseItem: (item: StoreItem) => void;
   purchaseIcing: () => void;
   purchaseDesign: (designId: string) => void;
+  useItem: (item: StoreItem) => void;
+  applyDebuff: (target: string, debuff: StoreItem) => void;
 }
 
 export const useGameSessionStore = create<GameSessionState>((set, get) => {
@@ -150,6 +164,58 @@ export const useGameSessionStore = create<GameSessionState>((set, get) => {
     set({ unlocks: payload.unlocks });
   });
 
+  socket.on(
+    "buffApplied",
+    (payload: {
+      activeBuffs: Record<string, ActiveEffect>;
+      activeDebuffs: Record<string, ActiveEffect>;
+    }) => {
+      set({ activeBuffs: payload.activeBuffs, activeDebuffs: payload.activeDebuffs });
+    },
+  );
+
+  socket.on(
+    "debuffApplied",
+    (payload: {
+      sender: string;
+      debuff: StoreItem;
+      outcome: "applied" | "blocked" | "reflected";
+      expiresAt: number | null;
+    }) => {
+      // 'blocked' means no effect landed on this player — the gameEvent
+      // notification covers it, there's no active-effect state to add.
+      // Instant debuffs (steal-points, steal-item) have no expiresAt — they
+      // aren't an ongoing state, so they must not be tracked as "active"
+      // (that would show a permanent "ready" chip that never clears).
+      if (payload.outcome === "blocked" || payload.expiresAt === null) return;
+      set((state) => ({
+        activeDebuffs: {
+          ...state.activeDebuffs,
+          [payload.debuff.id]: {
+            item: payload.debuff,
+            expiresAt: payload.expiresAt,
+            sender: payload.sender,
+          },
+        },
+      }));
+    },
+  );
+
+  socket.on("gameEvent", (payload: { message: string }) => {
+    set({ lastGameEvent: { message: payload.message, id: Date.now() } });
+  });
+
+  socket.on("viewingEyePlayerInfo", (payload: ViewingEyeInfo) => {
+    set({ viewingEyeInfo: payload });
+  });
+
+  socket.on(
+    "viewingEyeTargetNotified",
+    (payload: { watcher: string; expiresAt: number | null }) => {
+      set({ watchedBy: { username: payload.watcher, expiresAt: payload.expiresAt } });
+    },
+  );
+
   return {
     gameid: null,
     gameType: null,
@@ -168,6 +234,11 @@ export const useGameSessionStore = create<GameSessionState>((set, get) => {
     unlocks: DEFAULT_UNLOCKS,
     inventory: [],
     storeQuantities: {},
+    activeBuffs: {},
+    activeDebuffs: {},
+    lastGameEvent: null,
+    viewingEyeInfo: null,
+    watchedBy: null,
     createGame: (gameType) => {
       set({ role: "host", usernameTaken: false });
       socket.emit("createGame", { gameType });
@@ -205,6 +276,11 @@ export const useGameSessionStore = create<GameSessionState>((set, get) => {
         unlocks: DEFAULT_UNLOCKS,
         inventory: [],
         storeQuantities: {},
+        activeBuffs: {},
+        activeDebuffs: {},
+        lastGameEvent: null,
+        viewingEyeInfo: null,
+        watchedBy: null,
       });
     },
     startGame: () => {
@@ -245,6 +321,14 @@ export const useGameSessionStore = create<GameSessionState>((set, get) => {
       const { gameid, username, points, unlocks } = get();
       if (points < DESIGN_PRICE || unlocks.designs.includes(designId)) return;
       socket.emit("purchaseDesign", { gameid, username, designId });
+    },
+    useItem: (item) => {
+      const { gameid, username } = get();
+      socket.emit("useItem", { gameid, username, item });
+    },
+    applyDebuff: (target, debuff) => {
+      const { gameid } = get();
+      socket.emit("applyDebuff", { gameid, target, debuff });
     },
   };
 });

@@ -1,0 +1,146 @@
+import AcUnitIcon from "@mui/icons-material/AcUnit";
+import AutoFixHighIcon from "@mui/icons-material/AutoFixHigh";
+import BackHandIcon from "@mui/icons-material/BackHand";
+import LinkIcon from "@mui/icons-material/Link";
+import SellIcon from "@mui/icons-material/Sell";
+import ShieldIcon from "@mui/icons-material/Shield";
+import StorefrontIcon from "@mui/icons-material/Storefront";
+import SwapHorizIcon from "@mui/icons-material/SwapHoriz";
+import TrendingUpIcon from "@mui/icons-material/TrendingUp";
+import VisibilityIcon from "@mui/icons-material/Visibility";
+import WbSunnyIcon from "@mui/icons-material/WbSunny";
+import type { ComponentType } from "react";
+import type { StoreItem } from "../types/game";
+
+export interface BuffDebuffDefinition {
+  id: string;
+  name: string;
+  description: string;
+  price: number;
+  category: "buff" | "debuff";
+  durationLabel: string | null;
+  icon: ComponentType<{ fontSize?: "small" | "medium" | "large" }>;
+}
+
+export const BUFF_DEFINITIONS: BuffDebuffDefinition[] = [
+  {
+    id: "double-points",
+    name: "Double Points",
+    description: "Doubles all points you earn for 2 minutes.",
+    price: 150,
+    category: "buff",
+    durationLabel: "2 min",
+    icon: TrendingUpIcon,
+  },
+  {
+    id: "immunity",
+    name: "Immunity",
+    description: "Blocks the next incoming debuff.",
+    price: 100,
+    category: "buff",
+    durationLabel: null,
+    icon: ShieldIcon,
+  },
+  {
+    id: "debuff-cleanse",
+    name: "Debuff Cleanse",
+    description: "Removes your oldest active debuff.",
+    price: 80,
+    category: "buff",
+    durationLabel: null,
+    icon: AutoFixHighIcon,
+  },
+  {
+    id: "debuff-reflect",
+    name: "Debuff Reflect",
+    description: "Reflects the next incoming debuff back to its sender.",
+    price: 120,
+    category: "buff",
+    durationLabel: null,
+    icon: SwapHorizIcon,
+  },
+  {
+    id: "haggler",
+    name: "Haggler",
+    description: "Discounts all store purchases by 25% for 3 minutes.",
+    price: 100,
+    category: "buff",
+    durationLabel: "3 min",
+    icon: SellIcon,
+  },
+];
+
+export const DEBUFF_DEFINITIONS: BuffDebuffDefinition[] = [
+  {
+    id: "freeze",
+    name: "Freeze Player",
+    description: "Target must keep their hands up for 1 minute.",
+    price: 150,
+    category: "debuff",
+    durationLabel: "1 min",
+    icon: AcUnitIcon,
+  },
+  {
+    id: "steal-points",
+    name: "Steal Points",
+    description: "Randomly steal 25–200 points from target.",
+    price: 100,
+    category: "debuff",
+    durationLabel: null,
+    icon: LinkIcon,
+  },
+  {
+    id: "steal-item",
+    name: "Steal Item",
+    description: "Steal a random item from target's inventory.",
+    price: 120,
+    category: "debuff",
+    durationLabel: null,
+    icon: BackHandIcon,
+  },
+  {
+    id: "store-closed",
+    name: "Store Closed",
+    description: "Target cannot access the store for 1 minute.",
+    price: 100,
+    category: "debuff",
+    durationLabel: "1 min",
+    icon: StorefrontIcon,
+  },
+  {
+    id: "solar-flare",
+    name: "Solar Flare",
+    description: "Target cannot see the recipe for 3 minutes.",
+    price: 130,
+    category: "debuff",
+    durationLabel: "3 min",
+    icon: WbSunnyIcon,
+  },
+  {
+    id: "viewing-eye",
+    name: "Viewing Eye",
+    description: "Grants you a live view of target's info for 2 minutes.",
+    price: 150,
+    category: "debuff",
+    durationLabel: "2 min",
+    icon: VisibilityIcon,
+  },
+];
+
+export const BUFF_DEBUFF_DEFINITIONS: BuffDebuffDefinition[] = [
+  ...BUFF_DEFINITIONS,
+  ...DEBUFF_DEFINITIONS,
+];
+
+export function getBuffDebuffDefinition(id: string): BuffDebuffDefinition | undefined {
+  return BUFF_DEBUFF_DEFINITIONS.find((definition) => definition.id === id);
+}
+
+export function toStoreItem(definition: BuffDebuffDefinition): StoreItem {
+  return {
+    id: definition.id,
+    name: definition.name,
+    category: definition.category,
+    price: definition.price,
+  };
+}

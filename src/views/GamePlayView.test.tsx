@@ -1,6 +1,14 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { GameType, RecipeOption, Role, TimerState } from "../types/game";
+import type {
+  ActiveEffect,
+  GameType,
+  RecipeOption,
+  Role,
+  StoreItem,
+  TimerState,
+  ViewingEyeInfo,
+} from "../types/game";
 
 const {
   requestTimerStateMock,
@@ -22,6 +30,13 @@ const {
     timerState: { timeRemaining: 125, isRunning: true } as TimerState,
     unlocks: { ingredients: [] as string[], designs: [] as string[], icing: false },
     storeQuantities: {} as Record<string, number>,
+    players: ["John"] as string[],
+    inventory: [] as StoreItem[],
+    activeBuffs: {} as Record<string, ActiveEffect>,
+    activeDebuffs: {} as Record<string, ActiveEffect>,
+    lastGameEvent: null as { message: string; id: number } | null,
+    viewingEyeInfo: null as ViewingEyeInfo | null,
+    watchedBy: null as { username: string; expiresAt: number | null } | null,
   },
 }));
 
@@ -33,6 +48,8 @@ vi.mock("../store/gameSessionStore", () => ({
         requestPlayerStatus: typeof requestPlayerStatusMock;
         requestStoreState: typeof requestStoreStateMock;
         purchaseItem: () => void;
+        useItem: () => void;
+        applyDebuff: () => void;
       },
     ) => unknown,
   ) =>
@@ -42,6 +59,8 @@ vi.mock("../store/gameSessionStore", () => ({
       requestPlayerStatus: requestPlayerStatusMock,
       requestStoreState: requestStoreStateMock,
       purchaseItem: vi.fn(),
+      useItem: vi.fn(),
+      applyDebuff: vi.fn(),
     }),
 }));
 
@@ -58,6 +77,13 @@ describe("GamePlayView", () => {
     storeState.timerState = { timeRemaining: 125, isRunning: true };
     storeState.unlocks = { ingredients: [], designs: [], icing: false };
     storeState.storeQuantities = {};
+    storeState.players = ["John"];
+    storeState.inventory = [];
+    storeState.activeBuffs = {};
+    storeState.activeDebuffs = {};
+    storeState.lastGameEvent = null;
+    storeState.viewingEyeInfo = null;
+    storeState.watchedBy = null;
   });
 
   it("requests timer state and player status on mount", () => {

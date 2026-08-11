@@ -1,20 +1,50 @@
 import BuildIcon from "@mui/icons-material/Build";
 import KitchenIcon from "@mui/icons-material/Kitchen";
 import {
+  Alert,
+  Avatar,
   Box,
   Button,
   Card,
   CardContent,
+  Chip,
   Stack,
+  ToggleButton,
+  ToggleButtonGroup,
   Typography,
+  alpha,
 } from "@mui/material";
-import { useEffect } from "react";
-import { DEFAULT_STOCK, INGREDIENT_PRICE, getToolsForGameType } from "../data/storeItems";
+import { useEffect, useState, type ComponentType, type ReactElement } from "react";
+import { BUFF_DEFINITIONS, DEBUFF_DEFINITIONS, toStoreItem } from "../data/buffsDebuffs";
+import { INGREDIENT_PRICE, getDefaultStock, getToolsForGameType } from "../data/storeItems";
+import { useNow } from "../hooks/useNow";
 import { useGameSessionStore } from "../store/gameSessionStore";
-import type { StoreItem } from "../types/game";
+import type { StoreItem, StoreItemCategory } from "../types/game";
+import { formatRemaining } from "../utils/formatDuration";
 import { getRequiredIngredients } from "../utils/getRequiredIngredients";
 
-function StoreItemCard({ item, stock }: { item: StoreItem; stock: number }) {
+const CATEGORY_TABS: { value: StoreItemCategory; label: string }[] = [
+  { value: "ingredient", label: "Ingredients" },
+  { value: "tool", label: "Tools" },
+  { value: "buff", label: "Buffs" },
+  { value: "debuff", label: "Debuffs" },
+];
+
+interface ListEntry {
+  item: StoreItem;
+  icon: ReactElement;
+  description?: string;
+  durationLabel?: string | null;
+}
+
+function categoryAccent(category: StoreItemCategory): "primary" | "warning" | "error" {
+  if (category === "buff") return "warning";
+  if (category === "debuff") return "error";
+  return "primary";
+}
+
+function StoreListCard({ entry, stock }: { entry: ListEntry; stock: number }) {
+  const { item, icon, description, durationLabel } = entry;
   const points = useGameSessionStore((state) => state.points);
   const collected = useGameSessionStore((state) =>
     state.unlocks.ingredients.includes(item.id),
@@ -24,61 +54,78 @@ function StoreItemCard({ item, stock }: { item: StoreItem; stock: number }) {
   const outOfStock = stock <= 0;
   const alreadyCollected = item.category === "ingredient" && collected;
   const disabled = outOfStock || points < item.price || alreadyCollected;
+  const accent = categoryAccent(item.category);
 
   return (
-    <Card
-      variant="outlined"
-      sx={{ minWidth: 140, flexShrink: 0, opacity: outOfStock ? 0.5 : 1 }}
-    >
-      <CardContent sx={{ textAlign: "center" }}>
-        {item.category === "ingredient" ? (
-          <KitchenIcon color="primary" />
-        ) : (
-          <BuildIcon color="primary" />
-        )}
-        <Typography variant="body2" fontWeight={700} sx={{ mt: 0.5 }}>
-          {item.name}
-        </Typography>
-        <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>
-          {item.price} pts
-        </Typography>
-        <Button
-          size="small"
-          variant="contained"
-          disabled={disabled}
-          onClick={() => purchaseItem(item)}
-          sx={{ mt: 1 }}
+    <Card variant="outlined" sx={{ opacity: outOfStock ? 0.5 : 1 }}>
+      <CardContent sx={{ display: "flex", gap: 1.5, alignItems: "flex-start" }}>
+        <Avatar
+          sx={{
+            bgcolor: (theme) => alpha(theme.palette[accent].main, 0.15),
+            color: `${accent}.main`,
+          }}
         >
-          {outOfStock ? "Sold Out" : alreadyCollected ? "Owned" : "Buy"}
-        </Button>
+          {icon}
+        </Avatar>
+        <Box sx={{ flex: 1, minWidth: 0 }}>
+          <Stack direction="row" justifyContent="space-between" alignItems="flex-start" spacing={1}>
+            <Typography variant="body1" fontWeight={700}>
+              {item.name}
+            </Typography>
+            {(item.category === "buff" || item.category === "debuff") && (
+              <Chip
+                size="small"
+                label={item.category.toUpperCase()}
+                color={accent}
+                sx={{ flexShrink: 0 }}
+              />
+            )}
+          </Stack>
+          {description && (
+            <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+              {description}
+              {durationLabel ? ` (${durationLabel})` : ""}
+            </Typography>
+          )}
+          {(item.category === "ingredient" || item.category === "tool") && !outOfStock && (
+            <Typography
+              variant="caption"
+              color={stock <= 2 ? "error.main" : "text.secondary"}
+              sx={{ display: "block", mt: 0.5 }}
+            >
+              {stock} left
+            </Typography>
+          )}
+          <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mt: 1.5 }}>
+            <Typography variant="body2" fontWeight={700}>
+              {item.price} pts
+            </Typography>
+            <Button
+              size="small"
+              variant="contained"
+              color={accent === "primary" ? "primary" : accent}
+              disabled={disabled}
+              onClick={() => purchaseItem(item)}
+            >
+              {outOfStock ? "Sold Out" : alreadyCollected ? "Owned" : "Buy"}
+            </Button>
+          </Stack>
+        </Box>
       </CardContent>
     </Card>
   );
 }
 
-function StoreSection({ title, items, storeQuantities }: {
-  title: string;
-  items: StoreItem[];
-  storeQuantities: Record<string, number>;
-}) {
-  if (items.length === 0) return null;
+function ingredientIcon(): ReactElement {
+  return <KitchenIcon />;
+}
 
-  return (
-    <Box>
-      <Typography variant="subtitle1" fontWeight={700} sx={{ mb: 1 }}>
-        {title}
-      </Typography>
-      <Stack direction="row" spacing={1.5} sx={{ overflowX: "auto", pb: 1 }}>
-        {items.map((item) => (
-          <StoreItemCard
-            key={item.id}
-            item={item}
-            stock={storeQuantities[item.id] ?? DEFAULT_STOCK}
-          />
-        ))}
-      </Stack>
-    </Box>
-  );
+function toolIcon(): ReactElement {
+  return <BuildIcon />;
+}
+
+function definitionIcon(Icon: ComponentType<{ fontSize?: "small" | "medium" | "large" }>) {
+  return <Icon />;
 }
 
 export default function StoreTab() {
@@ -86,39 +133,105 @@ export default function StoreTab() {
   const selectedRecipe = useGameSessionStore((state) => state.selectedRecipe);
   const points = useGameSessionStore((state) => state.points);
   const storeQuantities = useGameSessionStore((state) => state.storeQuantities);
+  const activeDebuffs = useGameSessionStore((state) => state.activeDebuffs);
   const requestStoreState = useGameSessionStore((state) => state.requestStoreState);
+  const [category, setCategory] = useState<StoreItemCategory>("ingredient");
+  const now = useNow();
 
   useEffect(() => {
     requestStoreState();
   }, [requestStoreState]);
 
-  const ingredientItems: StoreItem[] = getRequiredIngredients(
+  const storeClosed = activeDebuffs["store-closed"];
+  const isBlocked = storeClosed && (storeClosed.expiresAt === null || storeClosed.expiresAt > now);
+
+  const ingredientEntries: ListEntry[] = getRequiredIngredients(
     selectedRecipe.map((recipe) => recipe.id),
   ).map((ingredient) => ({
-    id: ingredient.id,
-    name: ingredient.name,
-    category: "ingredient",
-    price: INGREDIENT_PRICE,
+    item: { id: ingredient.id, name: ingredient.name, category: "ingredient", price: INGREDIENT_PRICE },
+    icon: ingredientIcon(),
   }));
-  const toolItems = gameType ? getToolsForGameType(gameType) : [];
+  const toolEntries: ListEntry[] = (gameType ? getToolsForGameType(gameType) : []).map((tool) => ({
+    item: tool,
+    icon: toolIcon(),
+  }));
+  const buffEntries: ListEntry[] = BUFF_DEFINITIONS.map((definition) => ({
+    item: toStoreItem(definition),
+    icon: definitionIcon(definition.icon),
+    description: definition.description,
+    durationLabel: definition.durationLabel,
+  }));
+  const debuffEntries: ListEntry[] = DEBUFF_DEFINITIONS.map((definition) => ({
+    item: toStoreItem(definition),
+    icon: definitionIcon(definition.icon),
+    description: definition.description,
+    durationLabel: definition.durationLabel,
+  }));
+
+  const entriesByCategory: Record<StoreItemCategory, ListEntry[]> = {
+    ingredient: ingredientEntries,
+    tool: toolEntries,
+    buff: buffEntries,
+    debuff: debuffEntries,
+  };
+  const visibleEntries = entriesByCategory[category];
 
   return (
     <Stack spacing={2} sx={{ textAlign: "left" }}>
       <Stack direction="row" justifyContent="space-between" alignItems="center">
-        <Typography variant="h6" component="h2" fontWeight={700}>
-          Store
-        </Typography>
+        <Box>
+          <Typography variant="h6" component="h2" fontWeight={700}>
+            Store
+          </Typography>
+          <Typography variant="body2" color="text.secondary">
+            Spend points to help yourself or hinder rivals.
+          </Typography>
+        </Box>
         <Typography variant="body2" fontWeight={700} color="primary">
           💰 {points} pts
         </Typography>
       </Stack>
 
-      <StoreSection
-        title="Ingredients"
-        items={ingredientItems}
-        storeQuantities={storeQuantities}
-      />
-      <StoreSection title="Tools" items={toolItems} storeQuantities={storeQuantities} />
+      <ToggleButtonGroup
+        exclusive
+        fullWidth
+        size="small"
+        value={category}
+        onChange={(_event, value: StoreItemCategory | null) => value && setCategory(value)}
+      >
+        {CATEGORY_TABS.map((tab) => (
+          <ToggleButton key={tab.value} value={tab.value}>
+            {tab.label}
+          </ToggleButton>
+        ))}
+      </ToggleButtonGroup>
+
+      {isBlocked ? (
+        <Alert severity="warning">
+          Store closed —{" "}
+          {storeClosed.expiresAt !== null ? formatRemaining(storeClosed.expiresAt, now) : ""}{" "}
+          remaining.
+        </Alert>
+      ) : (
+        <Stack spacing={1.5}>
+          {visibleEntries.length === 0 && (
+            <Typography variant="body2" color="text.secondary">
+              Nothing here yet.
+            </Typography>
+          )}
+          {visibleEntries.map((entry) => (
+            <StoreListCard
+              key={entry.item.id}
+              entry={entry}
+              stock={
+                entry.item.category === "ingredient" || entry.item.category === "tool"
+                  ? (storeQuantities[entry.item.id] ?? getDefaultStock(entry.item))
+                  : Infinity
+              }
+            />
+          ))}
+        </Stack>
+      )}
     </Stack>
   );
 }

@@ -34,3 +34,24 @@ const TOOLS_BY_GAME_TYPE: Record<GameType, StoreItem[]> = {
 export function getToolsForGameType(gameType: GameType): StoreItem[] {
   return TOOLS_BY_GAME_TYPE[gameType];
 }
+
+// Mirrors the server's storeCatalog.ts TOOL_CATALOG stock values — tools are
+// a finite, shared pool per room (e.g. only one Rolling Pin), unlike
+// ingredients which all share the flat DEFAULT_STOCK.
+export const TOOL_STOCK: Record<string, number> = {
+  "mixing-bowl": 3,
+  whisk: 5,
+  "rolling-pin": 1,
+  "stand-mixer": 2,
+  "oven-mitts": 3,
+  "cocktail-shaker": 2,
+  jigger: 4,
+  muddler: 3,
+  strainer: 3,
+  "bar-spoon": 4,
+};
+
+export function getDefaultStock(item: StoreItem): number {
+  if (item.category === "tool") return TOOL_STOCK[item.id] ?? DEFAULT_STOCK;
+  return DEFAULT_STOCK;
+}

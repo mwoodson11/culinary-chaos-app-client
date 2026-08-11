@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { GameType, RecipeOption } from "../types/game";
+import type { ActiveEffect, GameType, RecipeOption } from "../types/game";
 
 const { purchaseIcingMock, storeState } = vi.hoisted(() => ({
   purchaseIcingMock: vi.fn(),
@@ -9,6 +9,7 @@ const { purchaseIcingMock, storeState } = vi.hoisted(() => ({
     selectedRecipe: [{ id: "cosmopolitan", name: "Cosmopolitan" }] as RecipeOption[],
     unlocks: { ingredients: [] as string[], designs: [] as string[], icing: false },
     points: 100,
+    activeDebuffs: {} as Record<string, ActiveEffect>,
   },
 }));
 
@@ -29,6 +30,7 @@ describe("RecipeTab", () => {
     storeState.selectedRecipe = [{ id: "cosmopolitan", name: "Cosmopolitan" }];
     storeState.unlocks = { ingredients: [], designs: [], icing: false };
     storeState.points = 100;
+    storeState.activeDebuffs = {};
   });
 
   it("shows the recipe name and full ingredient checklist, all unchecked", () => {
@@ -195,5 +197,19 @@ describe("RecipeTab", () => {
     expect(screen.getByText("Glaze")).toBeInTheDocument();
     expect(screen.getByText("Buttercream")).toBeInTheDocument();
     expect(screen.queryByText(/Unlock icing/)).not.toBeInTheDocument();
+  });
+
+  it("hides the recipe and shows a Solar Flare message while the debuff is active", () => {
+    storeState.activeDebuffs = {
+      "solar-flare": {
+        item: { id: "solar-flare", name: "Solar Flare", category: "debuff", price: 130 },
+        expiresAt: Date.now() + 60_000,
+      },
+    };
+    render(<RecipeTab />);
+
+    expect(screen.getByText("Solar Flare!")).toBeInTheDocument();
+    expect(screen.queryByText("Cosmopolitan")).not.toBeInTheDocument();
+    expect(screen.queryByText("Vodka")).not.toBeInTheDocument();
   });
 });

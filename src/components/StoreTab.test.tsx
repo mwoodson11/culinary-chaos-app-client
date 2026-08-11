@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { GameType, RecipeOption } from "../types/game";
+import type { ActiveEffect, GameType, RecipeOption } from "../types/game";
 
 const { purchaseItemMock, requestStoreStateMock, storeState } = vi.hoisted(() => ({
   purchaseItemMock: vi.fn(),
@@ -11,6 +11,7 @@ const { purchaseItemMock, requestStoreStateMock, storeState } = vi.hoisted(() =>
     points: 100,
     storeQuantities: {} as Record<string, number>,
     unlocks: { ingredients: [] as string[], designs: [] as string[], icing: false },
+    activeDebuffs: {} as Record<string, ActiveEffect>,
   },
 }));
 
@@ -32,6 +33,10 @@ vi.mock("../store/gameSessionStore", () => ({
 
 import StoreTab from "./StoreTab";
 
+function switchToTab(label: string) {
+  fireEvent.click(screen.getByRole("button", { name: label }));
+}
+
 describe("StoreTab", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -40,6 +45,7 @@ describe("StoreTab", () => {
     storeState.points = 100;
     storeState.storeQuantities = {};
     storeState.unlocks = { ingredients: [], designs: [], icing: false };
+    storeState.activeDebuffs = {};
   });
 
   it("requests store state on mount", () => {
@@ -47,7 +53,7 @@ describe("StoreTab", () => {
     expect(requestStoreStateMock).toHaveBeenCalled();
   });
 
-  it("shows the balance and the recipe's required ingredients with prices", () => {
+  it("defaults to the Ingredients tab, showing the balance and required ingredients with prices", () => {
     render(<StoreTab />);
 
     expect(screen.getByText("💰 100 pts")).toBeInTheDocument();
@@ -56,20 +62,25 @@ describe("StoreTab", () => {
     expect(screen.getAllByText("15 pts").length).toBeGreaterThan(0);
   });
 
-  it("shows the baking tools section for a Baking Game", () => {
+  it("shows the baking tools on the Tools tab for a Baking Game", () => {
     render(<StoreTab />);
+    switchToTab("Tools");
+
     expect(screen.getByText("Whisk")).toBeInTheDocument();
     expect(screen.getByText("Stand Mixer")).toBeInTheDocument();
+    expect(screen.queryByText("Vodka")).not.toBeInTheDocument();
   });
 
-  it("shows the mixing tools section for a Mixing Game", () => {
+  it("shows the mixing tools on the Tools tab for a Mixing Game", () => {
     storeState.gameType = "mixing";
     render(<StoreTab />);
+    switchToTab("Tools");
+
     expect(screen.getByText("Cocktail Shaker")).toBeInTheDocument();
     expect(screen.queryByText("Whisk")).not.toBeInTheDocument();
   });
 
-  it("clicking Buy on an affordable, in-stock item calls purchaseItem", () => {
+  it("clicking Buy on an affordable, in-stock ingredient calls purchaseItem", () => {
     render(<StoreTab />);
 
     fireEvent.click(screen.getAllByRole("button", { name: "Buy" })[0]);
@@ -105,5 +116,74 @@ describe("StoreTab", () => {
 
     const ownedButton = screen.getAllByRole("button", { name: "Owned" })[0];
     expect(ownedButton).toBeDisabled();
+  });
+
+  it("shows a remaining-stock indicator for ingredients using the flat default", () => {
+    render(<StoreTab />);
+
+    // Cosmopolitan's 4 ingredients all default to the flat DEFAULT_STOCK (10).
+    expect(screen.getAllByText("10 left").length).toBe(4);
+  });
+
+  it("shows a low, tool-specific default stock (Rolling Pin: 1) rather than the flat default", () => {
+    render(<StoreTab />);
+    switchToTab("Tools");
+
+    expect(screen.getByText("Rolling Pin")).toBeInTheDocument();
+    expect(screen.getByText("1 left")).toBeInTheDocument();
+  });
+
+  it("Rolling Pin shows Sold Out once its single unit of stock is gone", () => {
+    storeState.storeQuantities = { "rolling-pin": 0 };
+    render(<StoreTab />);
+    switchToTab("Tools");
+
+    const rollingPinCard = screen.getByText("Rolling Pin").closest(".MuiCard-root");
+    expect(rollingPinCard).not.toBeNull();
+    expect(
+      rollingPinCard?.querySelector("button:disabled")?.textContent,
+    ).toBe("Sold Out");
+  });
+
+  it("shows all 5 buffs with a BUFF chip on the Buffs tab and purchases via purchaseItem", () => {
+    storeState.points = 300; // Double Points costs 150, above the default 100
+    render(<StoreTab />);
+    switchToTab("Buffs");
+
+    expect(screen.getByText("Double Points")).toBeInTheDocument();
+    expect(screen.getByText("Haggler")).toBeInTheDocument();
+    expect(screen.getAllByText("BUFF").length).toBe(5);
+
+    fireEvent.click(screen.getAllByRole("button", { name: "Buy" })[0]);
+    expect(purchaseItemMock).toHaveBeenCalledWith({
+      id: "double-points",
+      name: "Double Points",
+      category: "buff",
+      price: 150,
+    });
+  });
+
+  it("shows all 6 debuffs with a DEBUFF chip on the Debuffs tab, never Sold Out regardless of stock", () => {
+    storeState.storeQuantities = { freeze: 0 };
+    render(<StoreTab />);
+    switchToTab("Debuffs");
+
+    expect(screen.getByText("Freeze Player")).toBeInTheDocument();
+    expect(screen.getByText("Viewing Eye")).toBeInTheDocument();
+    expect(screen.getAllByText("DEBUFF").length).toBe(6);
+    expect(screen.queryByRole("button", { name: "Sold Out" })).not.toBeInTheDocument();
+  });
+
+  it("shows a closed message instead of items while store-closed is active", () => {
+    storeState.activeDebuffs = {
+      "store-closed": {
+        item: { id: "store-closed", name: "Store Closed", category: "debuff", price: 100 },
+        expiresAt: Date.now() + 60_000,
+      },
+    };
+    render(<StoreTab />);
+
+    expect(screen.getByText(/Store closed/)).toBeInTheDocument();
+    expect(screen.queryByText("Vodka")).not.toBeInTheDocument();
   });
 });
