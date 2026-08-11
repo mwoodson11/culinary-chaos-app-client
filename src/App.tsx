@@ -1,5 +1,6 @@
 import { CssBaseline, ThemeProvider, createTheme } from "@mui/material";
 import { Route, Routes } from "react-router-dom";
+import DevPreviewView from "./dev/DevPreviewView";
 import CreateGameView from "./views/CreateGameView";
 import GamePlayView from "./views/GamePlayView";
 import GameRulesView from "./views/GameRulesView";
@@ -25,6 +26,7 @@ function App() {
         <Route path="/lobby" element={<LobbyView />} />
         <Route path="/game/rules" element={<GameRulesView />} />
         <Route path="/game/play" element={<GamePlayView />} />
+        {import.meta.env.DEV && <Route path="/dev" element={<DevPreviewView />} />}
       </Routes>
     </ThemeProvider>
   );
