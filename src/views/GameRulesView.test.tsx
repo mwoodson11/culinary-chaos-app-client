@@ -58,7 +58,7 @@ describe("GameRulesView", () => {
     storeState.gameLive = false;
   });
 
-  it("host: intro step shows the challenge mystery (not the recipe) and a Next button that calls advanceToRules", () => {
+  it("host: intro step reveals the Baking Game recipe and a Next button that calls advanceToRules", () => {
     render(
       <MemoryRouter>
         <GameRulesView />
@@ -66,8 +66,9 @@ describe("GameRulesView", () => {
     );
 
     expect(screen.getByText("Baking Game")).toBeInTheDocument();
-    expect(screen.getByText("?")).toBeInTheDocument();
-    expect(screen.queryByText("Layer Cake")).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Layer Cake" })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Layer Cake" })).toBeInTheDocument();
+    expect(screen.queryByText("?")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Next: Rules" }));
     expect(advanceToRulesMock).toHaveBeenCalled();
   });
@@ -101,7 +102,7 @@ describe("GameRulesView", () => {
     expect(advanceToCountdownMock).toHaveBeenCalled();
   });
 
-  it("host: countdown step shows the challenge mystery (not the recipe) and player avatars", () => {
+  it("host: countdown step reveals the Baking Game recipe and player avatars", () => {
     storeState.rulesStep = "countdown";
     render(
       <MemoryRouter>
@@ -110,8 +111,9 @@ describe("GameRulesView", () => {
     );
 
     expect(screen.getByText("Baking Game")).toBeInTheDocument();
-    expect(screen.getByText("?")).toBeInTheDocument();
-    expect(screen.queryByText("Layer Cake")).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Layer Cake" })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Layer Cake" })).toBeInTheDocument();
+    expect(screen.queryByText("?")).not.toBeInTheDocument();
     expect(screen.getByText("3")).toBeInTheDocument();
   });
 
@@ -128,7 +130,7 @@ describe("GameRulesView", () => {
     expect(screen.getByText("Get ready, John!")).toBeInTheDocument();
   });
 
-  it("non-host: intro step shows the challenge name and a single question mark instead of the recipe", () => {
+  it("non-host: intro step reveals the Baking Game recipe", () => {
     storeState.role = "player";
     render(
       <MemoryRouter>
@@ -137,11 +139,12 @@ describe("GameRulesView", () => {
     );
 
     expect(screen.getByText("Baking Game")).toBeInTheDocument();
-    expect(screen.getByText("?")).toBeInTheDocument();
-    expect(screen.queryByText("Layer Cake")).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Layer Cake" })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Layer Cake" })).toBeInTheDocument();
+    expect(screen.queryByText("?")).not.toBeInTheDocument();
   });
 
-  it("non-host: countdown step shows the challenge name and a single question mark instead of the recipe", () => {
+  it("non-host: countdown step reveals the Baking Game recipe", () => {
     storeState.rulesStep = "countdown";
     storeState.role = "player";
     storeState.username = "John";
@@ -152,8 +155,9 @@ describe("GameRulesView", () => {
     );
 
     expect(screen.getByText("Baking Game")).toBeInTheDocument();
-    expect(screen.getByText("?")).toBeInTheDocument();
-    expect(screen.queryByText("Layer Cake")).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Layer Cake" })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Layer Cake" })).toBeInTheDocument();
+    expect(screen.queryByText("?")).not.toBeInTheDocument();
   });
 
   it("non-host: shows one question mark per selected shape in a Design Game", () => {
@@ -236,5 +240,40 @@ describe("GameRulesView", () => {
       });
       expect(screen.getByText("1")).toBeInTheDocument();
     });
+  });
+
+  it.each(["intro", "countdown"] as const)("Mixing Game reveals the cocktail on the %s step", (step) => {
+    storeState.role = "player";
+    storeState.username = "John";
+    storeState.gameType = "mixing";
+    storeState.selectedRecipe = [{ id: "cosmopolitan", name: "Cosmopolitan" }];
+    storeState.rulesStep = step;
+    render(
+      <MemoryRouter>
+        <GameRulesView />
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByRole("heading", { name: "Cosmopolitan" })).toBeInTheDocument();
+    expect(screen.getByText("You'll be mixing Cosmopolitan!")).toBeInTheDocument();
+    expect(screen.queryByText("?")).not.toBeInTheDocument();
+  });
+
+  it("host: Design Game countdown still shows only one ? per shape and no names", () => {
+    storeState.gameType = "design";
+    storeState.rulesStep = "countdown";
+    storeState.selectedRecipe = [
+      { id: "snowman", name: "Snowman" },
+      { id: "star", name: "Star" },
+    ];
+    render(
+      <MemoryRouter>
+        <GameRulesView />
+      </MemoryRouter>,
+    );
+
+    expect(screen.getAllByText("?").length).toBe(2);
+    expect(screen.queryByText("Snowman")).not.toBeInTheDocument();
+    expect(screen.queryByText("Star")).not.toBeInTheDocument();
   });
 });

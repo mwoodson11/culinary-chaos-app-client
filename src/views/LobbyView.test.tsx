@@ -28,6 +28,7 @@ const {
     role: "host" as Role | null,
     players: ["John", "Mark"] as string[],
     selectedRecipe: [] as RecipeOption[],
+    recipeCount: 0,
     gameSettings: { gameTimeMinutes: 20, startingPoints: 100 } as GameSettings,
     gameStarted: false,
   },
@@ -64,6 +65,7 @@ describe("LobbyView", () => {
     storeState.role = "host";
     storeState.players = ["John", "Mark"];
     storeState.selectedRecipe = [];
+    storeState.recipeCount = 0;
     storeState.gameSettings = { gameTimeMinutes: 20, startingPoints: 100 };
     storeState.gameStarted = false;
   });
@@ -171,10 +173,12 @@ describe("LobbyView", () => {
     });
   });
 
-  it("non-host: shows read-only recipe/settings with no host controls", () => {
+  it("non-host: never sees the recipe name, only that one was picked, and has no host controls", () => {
     storeState.role = "player";
     storeState.username = "John";
+    // Even if a name somehow reached the client, the player lobby must not render it.
     storeState.selectedRecipe = [{ id: "layer-cake", name: "Layer Cake" }];
+    storeState.recipeCount = 1;
 
     render(
       <MemoryRouter>
@@ -182,7 +186,10 @@ describe("LobbyView", () => {
       </MemoryRouter>,
     );
 
-    expect(screen.getByText("Layer Cake")).toBeInTheDocument();
+    expect(
+      screen.getByText("The host has picked a recipe — revealed when the game starts"),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Layer Cake")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Edit" })).not.toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: "Start game" }),
@@ -215,5 +222,35 @@ describe("LobbyView", () => {
     );
 
     expect(navigateMock).toHaveBeenCalledWith("/game/rules");
+  });
+
+  it("non-host: shows how many recipes were picked, not which", () => {
+    storeState.role = "player";
+    storeState.username = "John";
+    storeState.gameType = "design";
+    storeState.recipeCount = 3;
+
+    render(
+      <MemoryRouter>
+        <LobbyView />
+      </MemoryRouter>,
+    );
+
+    expect(
+      screen.getByText("The host has picked 3 recipes — revealed when the game starts"),
+    ).toBeInTheDocument();
+  });
+
+  it("non-host: waits for the host when nothing is picked", () => {
+    storeState.role = "player";
+    storeState.username = "John";
+
+    render(
+      <MemoryRouter>
+        <LobbyView />
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByText("Waiting for the host to select a recipe...")).toBeInTheDocument();
   });
 });

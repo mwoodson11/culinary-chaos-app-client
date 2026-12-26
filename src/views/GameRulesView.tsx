@@ -10,8 +10,9 @@ import {
   Stack,
   Typography,
 } from "@mui/material";
+import { getRecipeImage } from "../data/recipes";
 import { useGameSessionStore } from "../store/gameSessionStore";
-import type { GameType } from "../types/game";
+import type { GameType, RecipeOption } from "../types/game";
 import { getGameTypeName } from "../utils/getGameTypeName";
 
 const RULES = [
@@ -27,8 +28,8 @@ const GAME_TYPE_VERB: Record<GameType, string> = {
   design: "decorate",
 };
 
-// Generic, non-revealing description of what's being made — never the
-// specific recipe/shape name, which stays hidden until unlocked in-game.
+// Generic description for the Design Game mystery (and the fallback when no
+// recipe is known) — never a specific shape name.
 const GAME_TYPE_DESCRIPTION: Record<GameType, string> = {
   baking: "You'll be baking a dessert!",
   mixing: "You'll be mixing a cocktail!",
@@ -43,13 +44,51 @@ const GAME_TYPE_IMAGE: Record<GameType, string> = {
   design: "/challenge-images/cookies.svg",
 };
 
-// Nobody — host included — gets to see what's actually being made here;
-// that stays hidden until unlocked in-game (Recipe/Designs/Store tabs).
-// This renders the "mystery" placeholder: the challenge (game type) name,
-// a generic description, and one "?" per item being made (multiple for
-// Design Game).
-function ChallengeReveal({ gameType, count }: { gameType: GameType | null; count: number }) {
+const REVEAL_LEAD: Record<Exclude<GameType, "design">, string> = {
+  baking: "You'll be baking",
+  mixing: "You'll be mixing",
+};
+
+// Single-recipe games (Baking, Mixing): the dish is revealed to everyone once
+// the game starts (the names arrive with gameStart — recipe-reveal spec).
+function RecipeReveal({
+  gameType,
+  recipe,
+}: {
+  gameType: Exclude<GameType, "design">;
+  recipe: RecipeOption;
+}) {
+  return (
+    <Stack spacing={1.5} alignItems="center">
+      <Typography variant="h5" fontWeight={700} color="primary">
+        {getGameTypeName(gameType)}
+      </Typography>
+      <Typography variant="h4" component="h2" fontWeight={800}>
+        {recipe.name}
+      </Typography>
+      <Box
+        component="img"
+        src={getRecipeImage(gameType, recipe.id)}
+        alt={recipe.name}
+        sx={{ width: 160, borderRadius: 2, display: "block" }}
+      />
+      <Typography variant="body2" color="text.secondary">
+        {REVEAL_LEAD[gameType]} {recipe.name}!
+      </Typography>
+    </Stack>
+  );
+}
+
+// Baking/Mixing reveal their recipe here. Design Game shapes stay hidden until
+// unlocked in the Designs tab, so it renders the "mystery" placeholder: the
+// challenge name, a generic description, and one "?" per shape.
+function ChallengeReveal({ gameType, recipes }: { gameType: GameType | null; recipes: RecipeOption[] }) {
+  if (gameType && gameType !== "design" && recipes.length === 1) {
+    return <RecipeReveal gameType={gameType} recipe={recipes[0]} />;
+  }
+
   const challengeName = getGameTypeName(gameType);
+  const count = recipes.length;
 
   return (
     <Stack spacing={1.5} alignItems="center">
@@ -136,7 +175,7 @@ export default function GameRulesView() {
           <Typography variant="overline" color="text.secondary">
             Today you will {gameType ? GAME_TYPE_VERB[gameType] : ""}
           </Typography>
-          <ChallengeReveal gameType={gameType} count={selectedRecipe.length} />
+          <ChallengeReveal gameType={gameType} recipes={selectedRecipe} />
           {isHost ? (
             <Button variant="contained" size="large" onClick={advanceToRules}>
               Next: Rules
@@ -175,7 +214,7 @@ export default function GameRulesView() {
 
       {rulesStep === "countdown" && (
         <>
-          <ChallengeReveal gameType={gameType} count={selectedRecipe.length} />
+          <ChallengeReveal gameType={gameType} recipes={selectedRecipe} />
           {!isHost && (
             <Typography variant="body1" color="text.secondary">
               Get ready, {username}!

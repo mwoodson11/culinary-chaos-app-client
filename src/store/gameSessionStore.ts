@@ -46,6 +46,7 @@ interface RoomUpdatePayload {
   gameType: GameType;
   players: string[];
   recipe: RecipeOption[];
+  recipeCount?: number;
   gameSettings: GameSettings;
 }
 
@@ -57,6 +58,8 @@ interface GameSessionState {
   players: string[];
   usernameTaken: boolean;
   selectedRecipe: RecipeOption[];
+  // How many recipes the host picked — known to players before the names are.
+  recipeCount: number;
   gameSettings: GameSettings;
   gameStarted: boolean;
   rulesStep: RulesStep;
@@ -126,6 +129,7 @@ const DEFAULT_SESSION_RESET = {
   role: null,
   players: [],
   selectedRecipe: [],
+  recipeCount: 0,
   gameSettings: DEFAULT_GAME_SETTINGS,
   gameStarted: false,
   rulesStep: "intro" as RulesStep,
@@ -155,7 +159,10 @@ export const useGameSessionStore = create<GameSessionState>((set, get) => {
       gameid: payload.gameid,
       gameType: payload.gameType,
       players: payload.players,
+      // Empty for players until the game starts (recipe-reveal); the count
+      // still tells them how many recipes the host picked.
       selectedRecipe: payload.recipe,
+      recipeCount: payload.recipeCount ?? payload.recipe.length,
       gameSettings: payload.gameSettings,
     });
   });
@@ -164,8 +171,18 @@ export const useGameSessionStore = create<GameSessionState>((set, get) => {
     set({ usernameTaken: true });
   });
 
-  socket.on("gameStart", () => {
-    set({ gameStarted: true, rulesStep: "intro", gameLive: false });
+  // gameStart is where players first learn the recipe names.
+  socket.on("gameStart", (payload?: { recipe?: RecipeOption[] }) => {
+    set((state) => {
+      const recipe = payload?.recipe ?? state.selectedRecipe;
+      return {
+        gameStarted: true,
+        rulesStep: "intro",
+        gameLive: false,
+        selectedRecipe: recipe,
+        recipeCount: recipe.length,
+      };
+    });
   });
 
   socket.on("hostNavigatingToRules", () => {
@@ -346,7 +363,7 @@ export const useGameSessionStore = create<GameSessionState>((set, get) => {
     clearUsernameTaken: () => set({ usernameTaken: false }),
     updateRecipeSelection: (recipe) => {
       const { gameid, gameSettings } = get();
-      set({ selectedRecipe: recipe });
+      set({ selectedRecipe: recipe, recipeCount: recipe.length });
       socket.emit("updateLobbySelection", { gameid, recipe, gameSettings });
     },
     updateGameSettings: (settings) => {

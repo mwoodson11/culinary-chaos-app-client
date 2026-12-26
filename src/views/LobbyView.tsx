@@ -37,6 +37,7 @@ export default function LobbyView() {
   const role = useGameSessionStore((state) => state.role);
   const players = useGameSessionStore((state) => state.players);
   const selectedRecipe = useGameSessionStore((state) => state.selectedRecipe);
+  const recipeCount = useGameSessionStore((state) => state.recipeCount);
   const gameSettings = useGameSessionStore((state) => state.gameSettings);
   const updateRecipeSelection = useGameSessionStore(
     (state) => state.updateRecipeSelection,
@@ -222,12 +223,14 @@ export default function LobbyView() {
               </Typography>
             )}
           </>
-        ) : selectedRecipe.length > 0 ? (
-          <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
-            {selectedRecipe.map((option) => (
-              <Chip key={option.id} label={option.name} />
-            ))}
-          </Stack>
+        ) : recipeCount > 0 ? (
+          // Players never see which recipe — only that one was picked. The
+          // names arrive with gameStart (recipe-reveal).
+          <Typography variant="body2">
+            {recipeCount === 1
+              ? "The host has picked a recipe — revealed when the game starts"
+              : `The host has picked ${recipeCount} recipes — revealed when the game starts`}
+          </Typography>
         ) : (
           <Typography variant="body2" color="text.secondary">
             Waiting for the host to select a recipe...
