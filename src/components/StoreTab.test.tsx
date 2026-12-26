@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { ActiveEffect, GameType, RecipeOption } from "../types/game";
+import type { ActiveEffect, GameType, RecipeOption, StoreItemConfig } from "../types/game";
 
 const { purchaseItemMock, requestStoreStateMock, storeState } = vi.hoisted(() => ({
   purchaseItemMock: vi.fn(),
@@ -10,6 +10,7 @@ const { purchaseItemMock, requestStoreStateMock, storeState } = vi.hoisted(() =>
     selectedRecipe: [{ id: "cosmopolitan", name: "Cosmopolitan" }] as RecipeOption[],
     points: 100,
     storeQuantities: {} as Record<string, number>,
+    storeConfig: {} as Record<string, StoreItemConfig>,
     unlocks: { ingredients: [] as string[], designs: [] as string[], icing: false },
     activeDebuffs: {} as Record<string, ActiveEffect>,
   },
@@ -44,6 +45,7 @@ describe("StoreTab", () => {
     storeState.selectedRecipe = [{ id: "cosmopolitan", name: "Cosmopolitan" }];
     storeState.points = 100;
     storeState.storeQuantities = {};
+    storeState.storeConfig = {};
     storeState.unlocks = { ingredients: [], designs: [], icing: false };
     storeState.activeDebuffs = {};
   });
@@ -143,6 +145,39 @@ describe("StoreTab", () => {
     expect(
       rollingPinCard?.querySelector("button:disabled")?.textContent,
     ).toBe("Sold Out");
+  });
+
+  it("shows a host-disabled item as Unavailable with its Buy action disabled", () => {
+    storeState.storeConfig = { "rolling-pin": { enabled: false } };
+    render(<StoreTab />);
+    switchToTab("Tools");
+
+    const rollingPinCard = screen.getByText("Rolling Pin").closest(".MuiCard-root");
+    expect(rollingPinCard?.querySelector("button:disabled")?.textContent).toBe("Unavailable");
+  });
+
+  it("shows a host-overridden price and purchases at that price", () => {
+    storeState.storeConfig = { "rolling-pin": { price: 80 } };
+    render(<StoreTab />);
+    switchToTab("Tools");
+
+    const rollingPinCard = screen.getByText("Rolling Pin").closest(".MuiCard-root") as HTMLElement;
+    expect(rollingPinCard.textContent).toContain("80 pts");
+    fireEvent.click(rollingPinCard.querySelector("button") as HTMLButtonElement);
+    expect(purchaseItemMock).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "rolling-pin", price: 80 }),
+    );
+  });
+
+  it("does not apply store config to buffs", () => {
+    storeState.points = 300;
+    storeState.storeConfig = { "double-points": { enabled: false, price: 1 } };
+    render(<StoreTab />);
+    switchToTab("Buffs");
+
+    const card = screen.getByText("Double Points").closest(".MuiCard-root") as HTMLElement;
+    expect(card.textContent).toContain("150 pts");
+    expect(card.querySelector("button:disabled")).toBeNull();
   });
 
   it("shows all 5 buffs with a BUFF chip on the Buffs tab and purchases via purchaseItem", () => {

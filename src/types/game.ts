@@ -54,8 +54,7 @@ export interface ActiveEffect {
   item: StoreItem;
   // null = no timed expiry (single-use trigger buffs: immunity, debuff-reflect)
   expiresAt: number | null;
-  // Client-only enrichment from the debuffApplied payload — not persisted
-  // server-side, so it won't survive a rejoin (feature 13).
+  // Who caused the effect: the sending player, or "Host" for host grants.
   sender?: string;
 }
 
@@ -65,6 +64,29 @@ export interface ViewingEyeInfo {
   inventory: StoreItem[];
   unlocks: PlayerUnlocks;
   expiresAt: number | null;
+}
+
+// Typed as string rather than a closed union so entries from categories a
+// newer server adds (e.g. challenge, minigame) still render.
+export type EventLogCategory = "purchase" | "buff" | "debuff" | "host" | "system" | (string & {});
+
+export interface EventLogEntry {
+  id: number;
+  message: string;
+  timestamp: number;
+  category: EventLogCategory;
+}
+
+export interface StoreItemConfig {
+  enabled?: boolean;
+  price?: number;
+}
+
+export interface HostPlayerStatus {
+  username: string;
+  points: number;
+  activeBuffs: Record<string, ActiveEffect>;
+  activeDebuffs: Record<string, ActiveEffect>;
 }
 
 export const GAME_TYPE_OPTIONS: GameTypeOption[] = [

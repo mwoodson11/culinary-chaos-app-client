@@ -20,6 +20,7 @@ import { INGREDIENT_PRICE, getDefaultStock, getToolsForGameType } from "../data/
 import { useNow } from "../hooks/useNow";
 import { useGameSessionStore } from "../store/gameSessionStore";
 import type { StoreItem, StoreItemCategory } from "../types/game";
+import { getEffectiveStoreItem } from "../utils/effectiveStoreItem";
 import { formatRemaining } from "../utils/formatDuration";
 import { getRequiredIngredients } from "../utils/getRequiredIngredients";
 
@@ -43,7 +44,21 @@ function categoryAccent(category: StoreItemCategory): "primary" | "warning" | "e
   return "primary";
 }
 
-function StoreListCard({ entry, stock }: { entry: ListEntry; stock: number }) {
+interface StoreListCardProps {
+  entry: ListEntry;
+  stock: number;
+  // false when the host has disabled this item for the room.
+  enabled: boolean;
+}
+
+function buyButtonLabel(enabled: boolean, outOfStock: boolean, alreadyCollected: boolean): string {
+  if (!enabled) return "Unavailable";
+  if (outOfStock) return "Sold Out";
+  if (alreadyCollected) return "Owned";
+  return "Buy";
+}
+
+function StoreListCard({ entry, stock, enabled }: StoreListCardProps) {
   const { item, icon, description, durationLabel } = entry;
   const points = useGameSessionStore((state) => state.points);
   const collected = useGameSessionStore((state) =>
@@ -53,11 +68,11 @@ function StoreListCard({ entry, stock }: { entry: ListEntry; stock: number }) {
 
   const outOfStock = stock <= 0;
   const alreadyCollected = item.category === "ingredient" && collected;
-  const disabled = outOfStock || points < item.price || alreadyCollected;
+  const disabled = !enabled || outOfStock || points < item.price || alreadyCollected;
   const accent = categoryAccent(item.category);
 
   return (
-    <Card variant="outlined" sx={{ opacity: outOfStock ? 0.5 : 1 }}>
+    <Card variant="outlined" sx={{ opacity: outOfStock || !enabled ? 0.5 : 1 }}>
       <CardContent sx={{ display: "flex", gap: 1.5, alignItems: "flex-start" }}>
         <Avatar
           sx={{
@@ -107,7 +122,7 @@ function StoreListCard({ entry, stock }: { entry: ListEntry; stock: number }) {
               disabled={disabled}
               onClick={() => purchaseItem(item)}
             >
-              {outOfStock ? "Sold Out" : alreadyCollected ? "Owned" : "Buy"}
+              {buyButtonLabel(enabled, outOfStock, alreadyCollected)}
             </Button>
           </Stack>
         </Box>
@@ -133,6 +148,7 @@ export default function StoreTab() {
   const selectedRecipe = useGameSessionStore((state) => state.selectedRecipe);
   const points = useGameSessionStore((state) => state.points);
   const storeQuantities = useGameSessionStore((state) => state.storeQuantities);
+  const storeConfig = useGameSessionStore((state) => state.storeConfig);
   const activeDebuffs = useGameSessionStore((state) => state.activeDebuffs);
   const requestStoreState = useGameSessionStore((state) => state.requestStoreState);
   const [category, setCategory] = useState<StoreItemCategory>("ingredient");
@@ -219,17 +235,21 @@ export default function StoreTab() {
               Nothing here yet.
             </Typography>
           )}
-          {visibleEntries.map((entry) => (
-            <StoreListCard
-              key={entry.item.id}
-              entry={entry}
-              stock={
-                entry.item.category === "ingredient" || entry.item.category === "tool"
-                  ? (storeQuantities[entry.item.id] ?? getDefaultStock(entry.item))
-                  : Infinity
-              }
-            />
-          ))}
+          {visibleEntries.map((entry) => {
+            const effective = getEffectiveStoreItem(entry.item, storeConfig);
+            return (
+              <StoreListCard
+                key={entry.item.id}
+                entry={{ ...entry, item: effective.item }}
+                enabled={effective.enabled}
+                stock={
+                  entry.item.category === "ingredient" || entry.item.category === "tool"
+                    ? (storeQuantities[entry.item.id] ?? getDefaultStock(entry.item))
+                    : Infinity
+                }
+              />
+            );
+          })}
         </Stack>
       )}
     </Stack>

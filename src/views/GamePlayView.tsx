@@ -16,15 +16,17 @@ import {
   Typography,
 } from "@mui/material";
 import { useEffect, useState, type ReactElement } from "react";
+import { useNavigate } from "react-router-dom";
 import ActiveEffectsBar from "../components/ActiveEffectsBar";
 import DesignsTab from "../components/DesignsTab";
 import FreezeOverlay from "../components/FreezeOverlay";
+import HostDashboard from "../components/host/HostDashboard";
 import InventoryModal from "../components/InventoryModal";
 import RecipeTab from "../components/RecipeTab";
 import StoreTab from "../components/StoreTab";
 import ViewingEyeStatus from "../components/ViewingEyeStatus";
 import { useGameSessionStore } from "../store/gameSessionStore";
-import { formatRecipeNames } from "../utils/formatRecipeNames";
+import { formatClock } from "../utils/formatClock";
 
 type TabValue = "recipe" | "designs" | "store" | "minigames" | "challenges";
 
@@ -43,17 +45,12 @@ const TABS: TabConfig[] = [
   { value: "challenges", label: "Challenge", icon: <EmojiEventsIcon /> },
 ];
 
-function formatTime(totalSeconds: number): string {
-  const minutes = Math.floor(totalSeconds / 60);
-  const seconds = totalSeconds % 60;
-  return `${minutes}:${String(seconds).padStart(2, "0")}`;
-}
-
 export default function GamePlayView() {
+  const navigate = useNavigate();
   const role = useGameSessionStore((state) => state.role);
   const username = useGameSessionStore((state) => state.username);
   const gameType = useGameSessionStore((state) => state.gameType);
-  const selectedRecipe = useGameSessionStore((state) => state.selectedRecipe);
+  const gameEnded = useGameSessionStore((state) => state.gameEnded);
   const points = useGameSessionStore((state) => state.points);
   const timerState = useGameSessionStore((state) => state.timerState);
   const inventory = useGameSessionStore((state) => state.inventory);
@@ -70,8 +67,11 @@ export default function GamePlayView() {
     requestPlayerStatus();
   }, [requestTimerState, requestPlayerStatus]);
 
+  useEffect(() => {
+    if (gameEnded) navigate("/game/results");
+  }, [gameEnded, navigate]);
+
   const isHost = role === "host";
-  const recipeNames = formatRecipeNames(selectedRecipe);
   const visibleTabs = TABS.filter((tab) => !tab.designOnly || gameType === "design");
   const [activeTab, setActiveTab] = useState<TabValue>("recipe");
   const [inventoryOpen, setInventoryOpen] = useState(false);
@@ -82,29 +82,7 @@ export default function GamePlayView() {
   }, [lastGameEvent]);
 
   if (isHost) {
-    return (
-      <Stack spacing={2} sx={{ py: 6, px: 2, textAlign: "center" }}>
-        <Typography variant="h5" component="h1" fontWeight={700} color="primary">
-          Game in progress
-        </Typography>
-        <Box
-          sx={{
-            alignSelf: "center",
-            bgcolor: "action.hover",
-            borderRadius: 2,
-            px: 2,
-            py: 0.5,
-          }}
-        >
-          <Typography variant="h6" fontWeight={700}>
-            {formatTime(timerState.timeRemaining)}
-          </Typography>
-        </Box>
-        <Typography variant="body2" color="text.secondary">
-          {recipeNames}
-        </Typography>
-      </Stack>
-    );
+    return <HostDashboard />;
   }
 
   return (
@@ -141,7 +119,7 @@ export default function GamePlayView() {
           </IconButton>
           <Box sx={{ bgcolor: "action.hover", borderRadius: 2, px: 1.5, py: 0.5 }}>
             <Typography variant="body2" fontWeight={700}>
-              {formatTime(timerState.timeRemaining)}
+              {formatClock(timerState.timeRemaining)}
             </Typography>
           </Box>
         </Stack>

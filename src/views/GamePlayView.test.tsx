@@ -1,4 +1,6 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render as rtlRender, screen } from "@testing-library/react";
+import type { ReactElement } from "react";
+import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type {
   ActiveEffect,
@@ -9,6 +11,21 @@ import type {
   TimerState,
   ViewingEyeInfo,
 } from "../types/game";
+
+const { navigateMock } = vi.hoisted(() => ({ navigateMock: vi.fn() }));
+
+vi.mock("react-router-dom", async () => {
+  const actual = await vi.importActual<typeof import("react-router-dom")>("react-router-dom");
+  return { ...actual, useNavigate: () => navigateMock };
+});
+
+vi.mock("../components/host/HostDashboard", () => ({
+  default: () => <div>Host dashboard</div>,
+}));
+
+function render(ui: ReactElement) {
+  return rtlRender(<MemoryRouter>{ui}</MemoryRouter>);
+}
 
 const {
   requestTimerStateMock,
@@ -37,6 +54,8 @@ const {
     lastGameEvent: null as { message: string; id: number } | null,
     viewingEyeInfo: null as ViewingEyeInfo | null,
     watchedBy: null as { username: string; expiresAt: number | null } | null,
+    gameEnded: false,
+    storeConfig: {},
   },
 }));
 
@@ -84,6 +103,7 @@ describe("GamePlayView", () => {
     storeState.lastGameEvent = null;
     storeState.viewingEyeInfo = null;
     storeState.watchedBy = null;
+    storeState.gameEnded = false;
   });
 
   it("requests timer state and player status on mount", () => {
@@ -135,13 +155,32 @@ describe("GamePlayView", () => {
     expect(screen.getByText("Challenges are coming soon.")).toBeInTheDocument();
   });
 
-  it("host: shows a minimal dashboard with the timer and no tab bar", () => {
+  it("host: renders the host dashboard instead of the player tabs", () => {
     storeState.role = "host";
     storeState.username = null;
     render(<GamePlayView />);
 
-    expect(screen.getByText("Game in progress")).toBeInTheDocument();
-    expect(screen.getByText("2:05")).toBeInTheDocument();
+    expect(screen.getByText("Host dashboard")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Recipe" })).not.toBeInTheDocument();
+  });
+
+  it("player: never renders the host dashboard", () => {
+    render(<GamePlayView />);
+
+    expect(screen.queryByText("Host dashboard")).not.toBeInTheDocument();
+  });
+
+  it.each(["player", "host"] as const)("%s: navigates to the results route once the game ends", (role) => {
+    storeState.role = role;
+    storeState.gameEnded = true;
+    render(<GamePlayView />);
+
+    expect(navigateMock).toHaveBeenCalledWith("/game/results");
+  });
+
+  it("does not navigate while the game is still running", () => {
+    render(<GamePlayView />);
+
+    expect(navigateMock).not.toHaveBeenCalled();
   });
 });

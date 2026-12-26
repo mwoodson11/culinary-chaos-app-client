@@ -4,13 +4,16 @@ import { DEFAULT_STOCK } from "../data/storeItems";
 import { socket } from "../socket";
 import type {
   ActiveEffect,
+  EventLogEntry,
   GameSettings,
   GameType,
+  HostPlayerStatus,
   PlayerUnlocks,
   RecipeOption,
   Role,
   RulesStep,
   StoreItem,
+  StoreItemConfig,
   TimerState,
   ViewingEyeInfo,
 } from "../types/game";
@@ -67,6 +70,11 @@ interface GameSessionState {
   lastGameEvent: GameEventMessage | null;
   viewingEyeInfo: ViewingEyeInfo | null;
   watchedBy: { username: string; expiresAt: number | null } | null;
+  gameEnded: boolean;
+  storeConfig: Record<string, StoreItemConfig>;
+  // Host-only state (populated only on the host's client).
+  hostPlayers: HostPlayerStatus[];
+  eventLog: EventLogEntry[];
   createGame: (gameType: GameType) => void;
   joinGame: (username: string, gameid: string) => void;
   clearUsernameTaken: () => void;
@@ -84,7 +92,51 @@ interface GameSessionState {
   purchaseDesign: (designId: string) => void;
   useItem: (item: StoreItem) => void;
   applyDebuff: (target: string, debuff: StoreItem) => void;
+  endGame: () => void;
+  adjustTimer: (delta: number) => void;
+  pauseTimer: () => void;
+  resumeTimer: () => void;
+  requestHostPlayers: () => void;
+  requestEventLog: () => void;
+  adjustPlayerPoints: (username: string, delta: number) => void;
+  hostAddBuff: (username: string, buffId: string) => void;
+  hostAddDebuff: (username: string, debuffId: string) => void;
+  hostRemoveBuff: (username: string, buffId: string) => void;
+  hostRemoveDebuff: (username: string, debuffId: string) => void;
+  updateStoreConfig: (
+    itemId: string,
+    itemName: string,
+    patch: { enabled?: boolean; price?: number },
+  ) => void;
 }
+
+const DEFAULT_SESSION_RESET = {
+  gameid: null,
+  gameType: null,
+  username: null,
+  role: null,
+  players: [],
+  selectedRecipe: [],
+  gameSettings: DEFAULT_GAME_SETTINGS,
+  gameStarted: false,
+  rulesStep: "intro" as RulesStep,
+  gameLive: false,
+  gameEnded: false,
+  points: 0,
+  playerPoints: {},
+  timerState: DEFAULT_TIMER_STATE,
+  unlocks: DEFAULT_UNLOCKS,
+  inventory: [],
+  storeQuantities: {},
+  storeConfig: {},
+  activeBuffs: {},
+  activeDebuffs: {},
+  lastGameEvent: null,
+  viewingEyeInfo: null,
+  watchedBy: null,
+  hostPlayers: [],
+  eventLog: [],
+};
 
 export const useGameSessionStore = create<GameSessionState>((set, get) => {
   socket.on("roomUpdate", (payload: RoomUpdatePayload) => {
@@ -135,7 +187,36 @@ export const useGameSessionStore = create<GameSessionState>((set, get) => {
     set((state) => ({
       playerPoints: { ...state.playerPoints, [payload.username]: payload.points },
       points: payload.username === state.username ? payload.points : state.points,
+      hostPlayers: state.hostPlayers.map((player) =>
+        player.username === payload.username ? { ...player, points: payload.points } : player,
+      ),
     }));
+  });
+
+  socket.on("gameEnded", () => {
+    set((state) => ({ gameEnded: true, timerState: { ...state.timerState, isRunning: false } }));
+  });
+
+  socket.on(
+    "activeEffectsUpdate",
+    (payload: {
+      activeBuffs: Record<string, ActiveEffect>;
+      activeDebuffs: Record<string, ActiveEffect>;
+    }) => {
+      set({ activeBuffs: payload.activeBuffs, activeDebuffs: payload.activeDebuffs });
+    },
+  );
+
+  socket.on("hostPlayersUpdate", (payload: { players: HostPlayerStatus[] }) => {
+    set({ hostPlayers: payload.players });
+  });
+
+  socket.on("eventLog", (payload: { entries: EventLogEntry[] }) => {
+    set({ eventLog: payload.entries });
+  });
+
+  socket.on("eventLogEntry", (payload: { entry: EventLogEntry }) => {
+    set((state) => ({ eventLog: [...state.eventLog, payload.entry] }));
   });
 
   socket.on("playerStatus", (payload: Record<string, number>) => {
@@ -145,9 +226,15 @@ export const useGameSessionStore = create<GameSessionState>((set, get) => {
     }));
   });
 
-  socket.on("storeUpdate", (payload: { quantities: Record<string, number> }) => {
-    set({ storeQuantities: payload.quantities });
-  });
+  socket.on(
+    "storeUpdate",
+    (payload: {
+      quantities: Record<string, number>;
+      config?: Record<string, StoreItemConfig>;
+    }) => {
+      set({ storeQuantities: payload.quantities, storeConfig: payload.config ?? {} });
+    },
+  );
 
   socket.on(
     "inventoryUpdate",
@@ -217,28 +304,8 @@ export const useGameSessionStore = create<GameSessionState>((set, get) => {
   );
 
   return {
-    gameid: null,
-    gameType: null,
-    username: null,
-    role: null,
-    players: [],
+    ...DEFAULT_SESSION_RESET,
     usernameTaken: false,
-    selectedRecipe: [],
-    gameSettings: DEFAULT_GAME_SETTINGS,
-    gameStarted: false,
-    rulesStep: "intro",
-    gameLive: false,
-    points: 0,
-    playerPoints: {},
-    timerState: DEFAULT_TIMER_STATE,
-    unlocks: DEFAULT_UNLOCKS,
-    inventory: [],
-    storeQuantities: {},
-    activeBuffs: {},
-    activeDebuffs: {},
-    lastGameEvent: null,
-    viewingEyeInfo: null,
-    watchedBy: null,
     createGame: (gameType) => {
       set({ role: "host", usernameTaken: false });
       socket.emit("createGame", { gameType });
@@ -265,23 +332,7 @@ export const useGameSessionStore = create<GameSessionState>((set, get) => {
     leaveGame: () => {
       const { gameid } = get();
       socket.emit("leaveGame", { gameid });
-      set({
-        gameid: null,
-        gameType: null,
-        username: null,
-        role: null,
-        players: [],
-        selectedRecipe: [],
-        gameSettings: DEFAULT_GAME_SETTINGS,
-        unlocks: DEFAULT_UNLOCKS,
-        inventory: [],
-        storeQuantities: {},
-        activeBuffs: {},
-        activeDebuffs: {},
-        lastGameEvent: null,
-        viewingEyeInfo: null,
-        watchedBy: null,
-      });
+      set(DEFAULT_SESSION_RESET);
     },
     startGame: () => {
       const { gameid, selectedRecipe, gameSettings } = get();
@@ -307,9 +358,10 @@ export const useGameSessionStore = create<GameSessionState>((set, get) => {
       socket.emit("requestStoreState", { gameid: get().gameid });
     },
     purchaseItem: (item) => {
-      const { gameid, username, points, storeQuantities } = get();
+      const { gameid, username, points, storeQuantities, storeConfig } = get();
       const stock = storeQuantities[item.id] ?? DEFAULT_STOCK;
       if (points < item.price || stock <= 0) return;
+      if (storeConfig[item.id]?.enabled === false) return;
       socket.emit("purchaseItem", { gameid, username, item });
     },
     purchaseIcing: () => {
@@ -329,6 +381,42 @@ export const useGameSessionStore = create<GameSessionState>((set, get) => {
     applyDebuff: (target, debuff) => {
       const { gameid } = get();
       socket.emit("applyDebuff", { gameid, target, debuff });
+    },
+    endGame: () => {
+      socket.emit("endGame", { gameid: get().gameid });
+    },
+    adjustTimer: (delta) => {
+      socket.emit("adjustTimer", { gameid: get().gameid, delta });
+    },
+    pauseTimer: () => {
+      socket.emit("pauseTimer", { gameid: get().gameid });
+    },
+    resumeTimer: () => {
+      socket.emit("resumeTimer", { gameid: get().gameid });
+    },
+    requestHostPlayers: () => {
+      socket.emit("requestHostPlayers", { gameid: get().gameid });
+    },
+    requestEventLog: () => {
+      socket.emit("getEventLog", { gameid: get().gameid });
+    },
+    adjustPlayerPoints: (username, delta) => {
+      socket.emit("adjustPlayerPoints", { gameid: get().gameid, username, delta });
+    },
+    hostAddBuff: (username, buffId) => {
+      socket.emit("hostAddBuff", { gameid: get().gameid, username, buffId });
+    },
+    hostAddDebuff: (username, debuffId) => {
+      socket.emit("hostAddDebuff", { gameid: get().gameid, username, debuffId });
+    },
+    hostRemoveBuff: (username, buffId) => {
+      socket.emit("hostRemoveBuff", { gameid: get().gameid, username, buffId });
+    },
+    hostRemoveDebuff: (username, debuffId) => {
+      socket.emit("hostRemoveDebuff", { gameid: get().gameid, username, debuffId });
+    },
+    updateStoreConfig: (itemId, itemName, patch) => {
+      socket.emit("updateStoreConfig", { gameid: get().gameid, itemId, itemName, ...patch });
     },
   };
 });

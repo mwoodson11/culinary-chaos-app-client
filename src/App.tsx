@@ -3,6 +3,7 @@ import { Route, Routes } from "react-router-dom";
 import DevPreviewView from "./dev/DevPreviewView";
 import CreateGameView from "./views/CreateGameView";
 import GamePlayView from "./views/GamePlayView";
+import GameResultsView from "./views/GameResultsView";
 import GameRulesView from "./views/GameRulesView";
 import HomeView from "./views/HomeView";
 import JoinGameView from "./views/JoinGameView";
@@ -26,6 +27,7 @@ function App() {
         <Route path="/lobby" element={<LobbyView />} />
         <Route path="/game/rules" element={<GameRulesView />} />
         <Route path="/game/play" element={<GamePlayView />} />
+        <Route path="/game/results" element={<GameResultsView />} />
         {import.meta.env.DEV && <Route path="/dev" element={<DevPreviewView />} />}
       </Routes>
     </ThemeProvider>

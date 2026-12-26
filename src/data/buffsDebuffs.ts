@@ -136,6 +136,18 @@ export function getBuffDebuffDefinition(id: string): BuffDebuffDefinition | unde
   return BUFF_DEBUFF_DEFINITIONS.find((definition) => definition.id === id);
 }
 
+// Mirrors the server's HOST_GRANTABLE_BUFFS/DEBUFFS: no Debuff Cleanse (the
+// host removes debuffs directly), and only debuffs with a timed state.
+const HOST_GRANTABLE_BUFF_IDS = ["double-points", "immunity", "debuff-reflect", "haggler"];
+const HOST_GRANTABLE_DEBUFF_IDS = ["freeze", "store-closed", "solar-flare"];
+
+export const HOST_GRANTABLE_BUFFS = BUFF_DEFINITIONS.filter((definition) =>
+  HOST_GRANTABLE_BUFF_IDS.includes(definition.id),
+);
+export const HOST_GRANTABLE_DEBUFFS = DEBUFF_DEFINITIONS.filter((definition) =>
+  HOST_GRANTABLE_DEBUFF_IDS.includes(definition.id),
+);
+
 export function toStoreItem(definition: BuffDebuffDefinition): StoreItem {
   return {
     id: definition.id,
