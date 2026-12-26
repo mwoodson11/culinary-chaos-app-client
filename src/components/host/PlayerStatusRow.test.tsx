@@ -139,4 +139,22 @@ describe("PlayerStatusRow", () => {
       debuffId: "freeze",
     });
   });
+
+  it("marks a disconnected player Offline and keeps their controls usable", () => {
+    render(<PlayerStatusRow player={player({ isConnected: false })} />);
+
+    expect(screen.getByText("Offline")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Points amount for Mark"), { target: { value: "50" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add points to Mark" }));
+    expect(socket.emit).toHaveBeenCalledWith("adjustPlayerPoints", {
+      gameid: "1001",
+      username: "Mark",
+      delta: 50,
+    });
+  });
+
+  it("shows no Offline marker for a connected player", () => {
+    render(<PlayerStatusRow player={player({ isConnected: true })} />);
+    expect(screen.queryByText("Offline")).not.toBeInTheDocument();
+  });
 });

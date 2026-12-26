@@ -159,6 +159,9 @@ export default function PlayerStatusRow({ player }: { player: HostPlayerStatus }
           <Typography variant="subtitle1" fontWeight={700}>
             {player.username}
           </Typography>
+          {player.isConnected === false && (
+            <Chip size="small" variant="outlined" label="Offline" />
+          )}
         </Stack>
         <Typography variant="subtitle1" fontWeight={700} sx={{ fontFamily: "monospace" }}>
           {player.points.toLocaleString()}{" "}

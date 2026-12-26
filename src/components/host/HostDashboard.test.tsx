@@ -1,9 +1,10 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../../socket", () => ({ socket: { on: vi.fn(), emit: vi.fn() } }));
 
 import { socket } from "../../socket";
+import { useGameSessionStore } from "../../store/gameSessionStore";
 import { resetHostStore } from "../../test/hostTestUtils";
 import HostDashboard from "./HostDashboard";
 
@@ -12,6 +13,16 @@ describe("HostDashboard", () => {
     resetHostStore({
       hostPlayers: [{ username: "John", points: 120, activeBuffs: {}, activeDebuffs: {} }],
     });
+  });
+
+  it("waits for the game id (rejoin in flight), then loads everything once it's known", () => {
+    resetHostStore({ gameid: null });
+    render(<HostDashboard />);
+    expect(socket.emit).not.toHaveBeenCalled();
+
+    act(() => useGameSessionStore.setState({ gameid: "1001" }));
+    expect(socket.emit).toHaveBeenCalledWith("requestHostPlayers", { gameid: "1001" });
+    expect(socket.emit).toHaveBeenCalledWith("getEventLog", { gameid: "1001" });
   });
 
   it("requests players, the event log, and store state on mount", () => {

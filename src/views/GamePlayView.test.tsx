@@ -37,6 +37,7 @@ const {
   requestPlayerStatusMock: vi.fn(),
   requestStoreStateMock: vi.fn(),
   storeState: {
+    gameid: "1001" as string | null,
     role: "player" as Role | null,
     username: "John" as string | null,
     gameType: "baking" as GameType | null,
@@ -89,6 +90,7 @@ import GamePlayView from "./GamePlayView";
 describe("GamePlayView", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    storeState.gameid = "1001";
     storeState.role = "player";
     storeState.username = "John";
     storeState.gameType = "baking";
@@ -121,6 +123,17 @@ describe("GamePlayView", () => {
     rerender(<MemoryRouter><GamePlayView /></MemoryRouter>);
     expect(screen.queryByText("Waiting for the host…")).not.toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Store" })).toBeInTheDocument();
+  });
+
+  it("waits for the game id (rejoin in flight) before syncing, then syncs", () => {
+    storeState.gameid = null;
+    const { rerender } = render(<GamePlayView />);
+    expect(requestTimerStateMock).not.toHaveBeenCalled();
+
+    storeState.gameid = "1001";
+    rerender(<MemoryRouter><GamePlayView /></MemoryRouter>);
+    expect(requestTimerStateMock).toHaveBeenCalled();
+    expect(requestPlayerStatusMock).toHaveBeenCalled();
   });
 
   it("requests timer state and player status on mount", () => {

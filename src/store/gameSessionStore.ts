@@ -1,9 +1,16 @@
 import { create } from "zustand";
 import { DESIGN_PRICE, ICING_PRICE } from "../data/designSteps";
 import { DEFAULT_STOCK } from "../data/storeItems";
+import { restoreTarget } from "../session/restoreTarget";
+import {
+  clearStoredSession,
+  readStoredSession,
+  writeStoredSession,
+} from "../session/storedSession";
 import { socket } from "../socket";
 import type {
   ActiveEffect,
+  DisconnectedSeats,
   EventLogEntry,
   GameResults,
   GameSettings,
@@ -11,6 +18,7 @@ import type {
   HostPlayerStatus,
   PlayerUnlocks,
   RecipeOption,
+  RejoinSnapshot,
   Role,
   RulesStep,
   StoreItem,
@@ -80,6 +88,17 @@ interface GameSessionState {
   timeUp: boolean;
   // Frozen when the host ends the game.
   gameResults: GameResults | null;
+  // session-restore: false while the host is disconnected (players see a banner).
+  hostConnected: boolean;
+  // True while a stored session's rejoinGame is awaiting an answer.
+  restoring: boolean;
+  // Where SessionRestore should navigate after a successful rejoin.
+  restoreRoute: string | null;
+  // One-off message for the user (e.g. their seat was taken over).
+  notice: string | null;
+  // Join screen: the take-over list for a game code, and the last join error.
+  seatList: DisconnectedSeats | null;
+  joinError: string | null;
   storeConfig: Record<string, StoreItemConfig>;
   // Host-only state (populated only on the host's client).
   hostPlayers: HostPlayerStatus[];
@@ -120,6 +139,13 @@ interface GameSessionState {
   addTime: (seconds: number) => void;
   requestGameResults: () => void;
   endSession: () => void;
+  // Emits rejoinGame for the stored session; false when there is none.
+  rejoinStoredSession: () => boolean;
+  clearRestoreRoute: () => void;
+  clearNotice: () => void;
+  requestDisconnectedSeats: (gameid: string) => void;
+  claimSeat: (gameid: string, seat: string) => void;
+  clearJoinState: () => void;
 }
 
 const DEFAULT_SESSION_RESET = {
@@ -137,6 +163,9 @@ const DEFAULT_SESSION_RESET = {
   gameEnded: false,
   timeUp: false,
   gameResults: null,
+  hostConnected: true,
+  restoring: false,
+  restoreRoute: null as string | null,
   points: 0,
   playerPoints: {},
   timerState: DEFAULT_TIMER_STATE,
@@ -240,7 +269,83 @@ export const useGameSessionStore = create<GameSessionState>((set, get) => {
   // The host closed the room; it no longer exists server-side, so reset
   // without emitting leaveGame.
   socket.on("sessionEnded", () => {
+    clearStoredSession();
     set(DEFAULT_SESSION_RESET);
+  });
+
+  // ---- session-restore ----
+
+  socket.on(
+    "sessionIssued",
+    (payload: { gameid: string; token: string; role: Role; username: string | null }) => {
+      writeStoredSession({ gameid: payload.gameid, token: payload.token, role: payload.role });
+    },
+  );
+
+  socket.on("rejoinSuccess", (snapshot: RejoinSnapshot) => {
+    const target = restoreTarget(snapshot);
+    set({
+      gameid: snapshot.gameid,
+      gameType: snapshot.gameType,
+      role: snapshot.role,
+      username: snapshot.username,
+      players: snapshot.players,
+      selectedRecipe: snapshot.recipe,
+      recipeCount: snapshot.recipeCount,
+      gameSettings: snapshot.gameSettings,
+      gameStarted: target.gameStarted,
+      rulesStep: target.rulesStep,
+      gameLive: target.gameLive,
+      gameEnded: snapshot.gameEnded,
+      gameResults: snapshot.results,
+      timerState: {
+        timeRemaining: snapshot.timer.timeRemaining,
+        isRunning: snapshot.timer.isRunning,
+      },
+      timeUp: snapshot.timer.timeUp ?? false,
+      playerPoints: snapshot.playerPoints,
+      points: snapshot.self?.points ?? 0,
+      inventory: snapshot.self?.inventory ?? [],
+      unlocks: snapshot.self?.unlocks ?? DEFAULT_UNLOCKS,
+      activeBuffs: snapshot.self?.activeBuffs ?? {},
+      activeDebuffs: snapshot.self?.activeDebuffs ?? {},
+      storeQuantities: snapshot.storeQuantities,
+      storeConfig: snapshot.storeConfig,
+      hostConnected: snapshot.hostConnected,
+      restoring: false,
+      restoreRoute: target.route,
+    });
+  });
+
+  socket.on("rejoinFailed", () => {
+    clearStoredSession();
+    set({ ...DEFAULT_SESSION_RESET, restoreRoute: "/" });
+  });
+
+  socket.on("seatTakenOver", () => {
+    clearStoredSession();
+    set({
+      ...DEFAULT_SESSION_RESET,
+      restoreRoute: "/",
+      notice: "Your seat was taken over on another device.",
+    });
+  });
+
+  socket.on("disconnectedPlayersList", (payload: DisconnectedSeats) => {
+    set({ seatList: payload, joinError: null });
+  });
+
+  socket.on("claimFailed", (payload: { gameid: string }) => {
+    set({ joinError: "That seat was just taken. Pick another." });
+    socket.emit("getDisconnectedPlayers", { gameid: payload.gameid });
+  });
+
+  socket.on("error", (payload: { message?: string }) => {
+    set({ joinError: payload?.message ?? "Something went wrong.", seatList: null });
+  });
+
+  socket.on("hostConnectionChanged", (payload: { connected: boolean }) => {
+    set({ hostConnected: payload.connected });
   });
 
   socket.on(
@@ -352,6 +457,9 @@ export const useGameSessionStore = create<GameSessionState>((set, get) => {
   return {
     ...DEFAULT_SESSION_RESET,
     usernameTaken: false,
+    notice: null,
+    seatList: null,
+    joinError: null,
     createGame: (gameType) => {
       set({ role: "host", usernameTaken: false });
       socket.emit("createGame", { gameType });
@@ -378,6 +486,7 @@ export const useGameSessionStore = create<GameSessionState>((set, get) => {
     leaveGame: () => {
       const { gameid } = get();
       socket.emit("leaveGame", { gameid });
+      clearStoredSession();
       set(DEFAULT_SESSION_RESET);
     },
     startGame: () => {
@@ -473,5 +582,22 @@ export const useGameSessionStore = create<GameSessionState>((set, get) => {
     endSession: () => {
       socket.emit("endSession", { gameid: get().gameid });
     },
+    rejoinStoredSession: () => {
+      const stored = readStoredSession();
+      if (!stored) return false;
+      set({ restoring: true });
+      socket.emit("rejoinGame", { gameid: stored.gameid, token: stored.token });
+      return true;
+    },
+    clearRestoreRoute: () => set({ restoreRoute: null }),
+    clearNotice: () => set({ notice: null }),
+    requestDisconnectedSeats: (gameid) => {
+      socket.emit("getDisconnectedPlayers", { gameid });
+    },
+    claimSeat: (gameid, seat) => {
+      set({ joinError: null });
+      socket.emit("claimSeat", { gameid, seat });
+    },
+    clearJoinState: () => set({ seatList: null, joinError: null }),
   };
 });

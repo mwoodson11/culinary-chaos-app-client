@@ -13,6 +13,7 @@ import TimeUpDialog from "./TimeUpDialog";
 type HostTab = "players" | "challenges" | "store";
 
 export default function HostDashboard() {
+  const gameid = useGameSessionStore((state) => state.gameid);
   const requestHostPlayers = useGameSessionStore((state) => state.requestHostPlayers);
   const requestEventLog = useGameSessionStore((state) => state.requestEventLog);
   const requestStoreState = useGameSessionStore((state) => state.requestStoreState);
@@ -20,11 +21,14 @@ export default function HostDashboard() {
 
   // Everything the dashboard shows is (re)loaded on mount, which is also what
   // a reconnecting host will rely on once feature 13 restores host identity.
+  // Keyed on gameid: after a reload the dashboard mounts before the rejoin
+  // snapshot arrives, so it must (re)load once the game is known.
   useEffect(() => {
+    if (!gameid) return;
     requestHostPlayers();
     requestEventLog();
     requestStoreState();
-  }, [requestHostPlayers, requestEventLog, requestStoreState]);
+  }, [gameid, requestHostPlayers, requestEventLog, requestStoreState]);
 
   return (
     <Box sx={{ minHeight: "100vh", bgcolor: "background.default" }}>

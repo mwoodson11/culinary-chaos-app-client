@@ -10,6 +10,7 @@ import {
   Stack,
   Typography,
 } from "@mui/material";
+import HostAwayBanner from "../components/HostAwayBanner";
 import { getRecipeImage } from "../data/recipes";
 import { useGameSessionStore } from "../store/gameSessionStore";
 import type { GameType, RecipeOption } from "../types/game";
@@ -170,6 +171,7 @@ export default function GameRulesView() {
       alignItems="center"
       sx={{ py: 6, px: 2, width: "100%", maxWidth: 480, mx: "auto", textAlign: "center" }}
     >
+      <HostAwayBanner />
       {rulesStep === "intro" && (
         <>
           <Typography variant="overline" color="text.secondary">

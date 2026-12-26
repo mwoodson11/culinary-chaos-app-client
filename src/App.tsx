@@ -1,6 +1,7 @@
 import { CssBaseline, ThemeProvider, createTheme } from "@mui/material";
 import { Route, Routes } from "react-router-dom";
 import DevPreviewView from "./dev/DevPreviewView";
+import SessionRestore from "./session/SessionRestore";
 import CreateGameView from "./views/CreateGameView";
 import GamePlayView from "./views/GamePlayView";
 import GameResultsView from "./views/GameResultsView";
@@ -20,6 +21,7 @@ function App() {
   return (
     <ThemeProvider theme={theme}>
       <CssBaseline />
+      <SessionRestore />
       <Routes>
         <Route path="/" element={<HomeView />} />
         <Route path="/create" element={<CreateGameView />} />

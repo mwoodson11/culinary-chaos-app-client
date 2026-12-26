@@ -20,6 +20,7 @@ import { useNavigate } from "react-router-dom";
 import ActiveEffectsBar from "../components/ActiveEffectsBar";
 import DesignsTab from "../components/DesignsTab";
 import FreezeOverlay from "../components/FreezeOverlay";
+import HostAwayBanner from "../components/HostAwayBanner";
 import HostDashboard from "../components/host/HostDashboard";
 import InventoryModal from "../components/InventoryModal";
 import RecipeTab from "../components/RecipeTab";
@@ -48,6 +49,7 @@ const TABS: TabConfig[] = [
 
 export default function GamePlayView() {
   const navigate = useNavigate();
+  const gameid = useGameSessionStore((state) => state.gameid);
   const role = useGameSessionStore((state) => state.role);
   const username = useGameSessionStore((state) => state.username);
   const gameType = useGameSessionStore((state) => state.gameType);
@@ -63,10 +65,13 @@ export default function GamePlayView() {
     (state) => state.requestPlayerStatus,
   );
 
+  // Keyed on gameid so a reload (which mounts before the rejoin snapshot
+  // arrives) still syncs once the game is known.
   useEffect(() => {
+    if (!gameid) return;
     requestTimerState();
     requestPlayerStatus();
-  }, [requestTimerState, requestPlayerStatus]);
+  }, [gameid, requestTimerState, requestPlayerStatus]);
 
   useEffect(() => {
     if (gameEnded) navigate("/game/results");
@@ -126,6 +131,7 @@ export default function GamePlayView() {
         </Stack>
       </Box>
 
+      <HostAwayBanner />
       <FreezeOverlay />
       <TimeUpOverlay />
       <ActiveEffectsBar />

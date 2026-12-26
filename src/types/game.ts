@@ -110,8 +110,48 @@ export interface StoreItemConfig {
 export interface HostPlayerStatus {
   username: string;
   points: number;
+  // false while the player is disconnected mid-game (shown as "Offline").
+  isConnected?: boolean;
   activeBuffs: Record<string, ActiveEffect>;
   activeDebuffs: Record<string, ActiveEffect>;
+}
+
+export type GamePhase = "lobby" | "intro" | "rules" | "countdown" | "playing";
+
+// rejoinSuccess payload (session-restore spec): everything needed to land back
+// on the exact screen after a reload, reconnect, or seat takeover.
+export interface RejoinSnapshot {
+  gameid: string;
+  gameType: GameType;
+  role: Role;
+  username: string | null;
+  phase: GamePhase;
+  gameStarted: boolean;
+  gameEnded: boolean;
+  players: string[];
+  recipe: RecipeOption[];
+  recipeCount: number;
+  gameSettings: GameSettings;
+  timer: TimerPayload;
+  playerPoints: Record<string, number>;
+  storeQuantities: Record<string, number>;
+  storeConfig: Record<string, StoreItemConfig>;
+  results: GameResults | null;
+  hostConnected: boolean;
+  self: {
+    points: number;
+    inventory: StoreItem[];
+    unlocks: PlayerUnlocks;
+    activeBuffs: Record<string, ActiveEffect>;
+    activeDebuffs: Record<string, ActiveEffect>;
+  } | null;
+}
+
+export interface DisconnectedSeats {
+  gameid: string;
+  started: boolean;
+  players: { username: string; points: number }[];
+  hostAvailable: boolean;
 }
 
 export const GAME_TYPE_OPTIONS: GameTypeOption[] = [
