@@ -27,6 +27,10 @@ vi.mock("../components/minigames/MinigamesTab", () => ({
   default: () => <div>Minigames tab</div>,
 }));
 
+vi.mock("../components/challenges/ChallengeTab", () => ({
+  default: () => <div>Challenge tab</div>,
+}));
+
 function render(ui: ReactElement) {
   return rtlRender(<MemoryRouter>{ui}</MemoryRouter>);
 }
@@ -62,6 +66,7 @@ const {
     gameEnded: false,
     timeUp: false,
     storeConfig: {},
+    challenge: null as { status: string; participants: string[] } | null,
   },
 }));
 
@@ -112,6 +117,17 @@ describe("GamePlayView", () => {
     storeState.watchedBy = null;
     storeState.gameEnded = false;
     storeState.timeUp = false;
+    storeState.challenge = null;
+  });
+
+  it("player: the Challenge tab shows a badge while an open challenge hasn't been joined", () => {
+    storeState.challenge = { status: "open", participants: [] };
+    const { rerender } = render(<GamePlayView />);
+    expect(screen.getByLabelText("New challenge")).toBeInTheDocument();
+
+    storeState.challenge = { status: "open", participants: ["John"] };
+    rerender(<GamePlayView />);
+    expect(screen.queryByLabelText("New challenge")).not.toBeInTheDocument();
   });
 
   it("player: time's up overlays the current tab and leaves it in place when cleared", () => {
@@ -186,7 +202,7 @@ describe("GamePlayView", () => {
     expect(screen.getByText("Minigames tab")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Challenge" }));
-    expect(screen.getByText("Challenges are coming soon.")).toBeInTheDocument();
+    expect(screen.getByText("Challenge tab")).toBeInTheDocument();
   });
 
   it("host: renders the host dashboard instead of the player tabs", () => {

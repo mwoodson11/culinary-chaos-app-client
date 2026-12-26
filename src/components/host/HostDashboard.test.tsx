@@ -57,12 +57,14 @@ describe("HostDashboard", () => {
     expect(screen.getByRole("region", { name: "Event log" })).toBeInTheDocument();
   });
 
-  it("shows a non-interactive Coming soon placeholder on the Challenges tab", () => {
+  it("shows challenge management on the Challenges tab", () => {
     render(<HostDashboard />);
 
     fireEvent.click(screen.getByRole("tab", { name: "Challenges" }));
 
-    expect(screen.getByText("Challenges are coming soon.")).toBeInTheDocument();
+    expect(screen.getByText("Challenge management")).toBeInTheDocument();
+    expect(socket.emit).toHaveBeenCalledWith("requestChallengeState", { gameid: "1001" });
+    expect(socket.emit).toHaveBeenCalledWith("getPastChallenges", { gameid: "1001" });
     expect(screen.queryByText("John")).not.toBeInTheDocument();
   });
 });

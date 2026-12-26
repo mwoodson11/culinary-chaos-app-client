@@ -1,10 +1,11 @@
 import EmojiEventsOutlinedIcon from "@mui/icons-material/EmojiEventsOutlined";
 import PeopleOutlineIcon from "@mui/icons-material/PeopleOutline";
 import StorefrontOutlinedIcon from "@mui/icons-material/StorefrontOutlined";
-import { Box, Tab, Tabs, Typography } from "@mui/material";
+import { Box, Tab, Tabs } from "@mui/material";
 import { useEffect, useState } from "react";
 import { useGameSessionStore } from "../../store/gameSessionStore";
 import EventLogPanel from "./EventLogPanel";
+import HostChallengesTab from "./HostChallengesTab";
 import HostHeader from "./HostHeader";
 import HostStoreTab from "./HostStoreTab";
 import PlayerStatusTab from "./PlayerStatusTab";
@@ -56,11 +57,7 @@ export default function HostDashboard() {
             <Tab value="store" label="Store" icon={<StorefrontOutlinedIcon />} iconPosition="start" />
           </Tabs>
           {tab === "players" && <PlayerStatusTab />}
-          {tab === "challenges" && (
-            <Typography variant="body2" color="text.secondary" sx={{ py: 4, textAlign: "center" }}>
-              Challenges are coming soon.
-            </Typography>
-          )}
+          {tab === "challenges" && <HostChallengesTab />}
           {tab === "store" && <HostStoreTab />}
         </Box>
         <EventLogPanel />

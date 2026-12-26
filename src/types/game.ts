@@ -44,6 +44,8 @@ export interface PlayerStats {
   debuffsDeflected: number;
   // Optional so results from before feature 12 still render (as 0).
   minigamesPlayed?: number;
+  // Optional so results from before feature 11 still render (as 0).
+  challengesWon?: number;
 }
 
 export interface PlayerResult {
@@ -140,6 +142,9 @@ export interface RejoinSnapshot {
   storeConfig: Record<string, StoreItemConfig>;
   results: GameResults | null;
   hostConnected: boolean;
+  challenge?: Challenge | null;
+  challengeConfig?: ChallengeDisplayConfig | null;
+  pastChallenges?: Challenge[];
   self: {
     points: number;
     inventory: StoreItem[];
@@ -232,3 +237,95 @@ export const GAME_TYPE_OPTIONS: GameTypeOption[] = [
     description: "Bake a recipe and unlock cake designs to decorate it.",
   },
 ];
+
+// ---- Challenges (challenges spec) ----
+
+export type ChallengeType = "standard" | "inPerson";
+
+export type ChallengeGame = "alphabet" | "quickMaths" | "reflex" | "colorScheme";
+
+export type ChallengeStatus = "open" | "countdown" | "running" | "judging" | "complete" | "cancelled";
+
+export type ChallengeReward =
+  | { kind: "points"; amount: number }
+  | { kind: "buff"; id: string }
+  | { kind: "debuff"; id: string };
+
+export interface ParticipantProgress {
+  score: number;
+  finished: boolean;
+  finishedAt?: number;
+  reachedScoreAt?: number;
+  averageMs?: number;
+  out?: boolean;
+}
+
+export interface Challenge {
+  id: string;
+  type: ChallengeType;
+  game?: ChallengeGame;
+  name: string;
+  description: string;
+  reward: ChallengeReward;
+  status: ChallengeStatus;
+  participants: string[];
+  progress: Record<string, ParticipantProgress>;
+  startedAt?: number;
+  endsAt?: number;
+  winners: string[];
+  createdAt: number;
+  cancelReason?: "host" | "timeUp" | "gameEnded";
+}
+
+// The game's display values from the server's CHALLENGE_CONFIG.
+export interface ChallengeDisplayConfig {
+  name: string;
+  description: string;
+  countdownSeconds: number;
+  timeLimitMs?: number;
+  rounds?: number;
+  colors?: string[];
+}
+
+export interface ChallengeMessage {
+  challenge: Challenge | null;
+  config: ChallengeDisplayConfig | null;
+}
+
+// The host form's choices, from the server's CHALLENGE_CONFIG.
+export interface ChallengeFormOptions {
+  defaultPointsReward: number;
+  maxPointsReward: number;
+  maxNameLength: number;
+  maxDescriptionLength: number;
+  minParticipants: Record<ChallengeType, number>;
+  games: { id: ChallengeGame; name: string }[];
+}
+
+// What the host's form sends with activateChallenge.
+export interface ChallengeDraft {
+  type: ChallengeType;
+  game?: ChallengeGame;
+  name?: string;
+  description?: string;
+  reward: ChallengeReward;
+}
+
+export interface ColorQuestion {
+  word: string;
+  ink: string;
+  options: string[];
+}
+
+export interface ReflexPrompt {
+  round: number;
+  rounds: number;
+  state: "wait" | "go";
+}
+
+export interface ReflexResult {
+  round: number;
+  ms: number;
+  early?: boolean;
+  missed?: boolean;
+}

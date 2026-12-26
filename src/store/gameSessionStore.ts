@@ -8,6 +8,12 @@ import {
   writeStoredSession,
 } from "../session/storedSession";
 import { socket } from "../socket";
+import {
+  CHALLENGE_RESET,
+  createChallengeSlice,
+  type ChallengeActions,
+  type ChallengeState,
+} from "./challengeSlice";
 import type {
   ActiveEffect,
   ActiveMinigame,
@@ -64,7 +70,7 @@ interface RoomUpdatePayload {
   gameSettings: GameSettings;
 }
 
-interface GameSessionState {
+interface GameSessionState extends ChallengeState, ChallengeActions {
   gameid: string | null;
   gameType: GameType | null;
   username: string | null;
@@ -215,6 +221,7 @@ const DEFAULT_SESSION_RESET = {
   watchedBy: null,
   hostPlayers: [],
   eventLog: [],
+  ...CHALLENGE_RESET,
 };
 
 export const useGameSessionStore = create<GameSessionState>((set, get) => {
@@ -408,6 +415,9 @@ export const useGameSessionStore = create<GameSessionState>((set, get) => {
       storeQuantities: snapshot.storeQuantities,
       storeConfig: snapshot.storeConfig,
       hostConnected: snapshot.hostConnected,
+      challenge: snapshot.challenge ?? null,
+      challengeConfig: snapshot.challengeConfig ?? null,
+      pastChallenges: snapshot.pastChallenges ?? [],
       restoring: false,
       restoreRoute: target.route,
     });
@@ -550,8 +560,11 @@ export const useGameSessionStore = create<GameSessionState>((set, get) => {
     },
   );
 
+  const challengeActions = createChallengeSlice(set, get);
+
   return {
     ...DEFAULT_SESSION_RESET,
+    ...challengeActions,
     usernameTaken: false,
     notice: null,
     seatList: null,

@@ -6,6 +6,7 @@ const CATEGORY_COLORS: Record<string, string> = {
   debuff: "error.main",
   host: "secondary.main",
   system: "text.secondary",
+  challenge: "warning.main",
 };
 
 const NEUTRAL_COLOR = "grey.500";

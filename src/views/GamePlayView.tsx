@@ -18,6 +18,7 @@ import {
 import { useEffect, useState, type ReactElement } from "react";
 import { useNavigate } from "react-router-dom";
 import ActiveEffectsBar from "../components/ActiveEffectsBar";
+import ChallengeTab from "../components/challenges/ChallengeTab";
 import DesignsTab from "../components/DesignsTab";
 import FreezeOverlay from "../components/FreezeOverlay";
 import HostAwayBanner from "../components/HostAwayBanner";
@@ -59,6 +60,12 @@ export default function GamePlayView() {
   const timerState = useGameSessionStore((state) => state.timerState);
   const inventory = useGameSessionStore((state) => state.inventory);
   const lastGameEvent = useGameSessionStore((state) => state.lastGameEvent);
+  // A new challenge is open and this player hasn't joined yet.
+  const challengeWaiting = useGameSessionStore(
+    (state) =>
+      state.challenge?.status === "open" &&
+      !state.challenge.participants.includes(state.username ?? ""),
+  );
   const requestTimerState = useGameSessionStore(
     (state) => state.requestTimerState,
   );
@@ -151,11 +158,7 @@ export default function GamePlayView() {
         {activeTab === "designs" && <DesignsTab />}
         {activeTab === "store" && <StoreTab />}
         {activeTab === "minigames" && <MinigamesTab />}
-        {activeTab === "challenges" && (
-          <Typography variant="body2" color="text.secondary" textAlign="center">
-            Challenges are coming soon.
-          </Typography>
-        )}
+        {activeTab === "challenges" && <ChallengeTab />}
       </Box>
 
       <BottomNavigation
@@ -169,7 +172,20 @@ export default function GamePlayView() {
             key={tab.value}
             value={tab.value}
             label={tab.label}
-            icon={tab.icon}
+            icon={
+              tab.value === "challenges" ? (
+                <Badge
+                  variant="dot"
+                  color="error"
+                  invisible={!challengeWaiting}
+                  slotProps={{ badge: { "aria-label": challengeWaiting ? "New challenge" : undefined } }}
+                >
+                  {tab.icon}
+                </Badge>
+              ) : (
+                tab.icon
+              )
+            }
           />
         ))}
       </BottomNavigation>

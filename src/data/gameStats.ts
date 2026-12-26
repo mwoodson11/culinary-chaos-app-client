@@ -3,6 +3,7 @@ import AutoAwesomeIcon from "@mui/icons-material/AutoAwesome";
 import BoltIcon from "@mui/icons-material/Bolt";
 import PaidOutlinedIcon from "@mui/icons-material/PaidOutlined";
 import ShieldOutlinedIcon from "@mui/icons-material/ShieldOutlined";
+import EmojiEventsIcon from "@mui/icons-material/EmojiEvents";
 import SportsEsportsIcon from "@mui/icons-material/SportsEsports";
 import TrendingUpIcon from "@mui/icons-material/TrendingUp";
 import type { ComponentType } from "react";
@@ -70,5 +71,12 @@ export const STAT_DEFINITIONS: StatDefinition[] = [
     highlightLabel: "Most minigames played",
     tone: "neutral",
     icon: SportsEsportsIcon,
+  },
+  {
+    key: "challengesWon",
+    label: "Challenges won",
+    highlightLabel: "Most challenges won",
+    tone: "buff",
+    icon: EmojiEventsIcon,
   },
 ];

@@ -1,0 +1,195 @@
+import { socket } from "../socket";
+import type {
+  Challenge,
+  ChallengeDisplayConfig,
+  ChallengeDraft,
+  ChallengeFormOptions,
+  ChallengeMessage,
+  ColorQuestion,
+  ReflexPrompt,
+  ReflexResult,
+} from "../types/game";
+
+// Challenge state and actions (challenges spec, design D8), kept apart from
+// the main store so it stays readable. Merged into gameSessionStore.
+
+export interface ChallengeState {
+  challenge: Challenge | null;
+  challengeConfig: ChallengeDisplayConfig | null;
+  // 3, 2, 1 while a challenge counts down; null otherwise.
+  challengeCountdown: number | null;
+  // Seconds left in a timed Standard Game; null when untimed or not running.
+  challengeSecondsLeft: number | null;
+  pastChallenges: Challenge[];
+  challengeFormOptions: ChallengeFormOptions | null;
+  // This player's current round state for each game.
+  alphabetScore: number;
+  alphabetMiss: boolean;
+  mathProblem: string | null;
+  mathFeedback: { correct: boolean } | null;
+  colorQuestion: ColorQuestion | null;
+  colorFeedback: { correct: boolean; correctColor: string } | null;
+  reflexPrompt: ReflexPrompt | null;
+  reflexResults: ReflexResult[];
+  challengeNotice: string | null;
+}
+
+export interface ChallengeActions {
+  activateChallenge: (draft: ChallengeDraft) => void;
+  startChallenge: () => void;
+  cancelChallenge: () => void;
+  endChallenge: (winner: string | null) => void;
+  joinChallenge: () => void;
+  leaveChallenge: () => void;
+  submitAlphabetLetter: (letter: string) => void;
+  submitMathAnswer: (answer: number) => void;
+  submitColorAnswer: (color: string) => void;
+  submitReflexPress: () => void;
+  requestChallengeState: () => void;
+  requestPastChallenges: () => void;
+  clearChallengeNotice: () => void;
+}
+
+// Per-play state, cleared whenever a different challenge arrives or play begins.
+const PLAY_RESET = {
+  challengeCountdown: null,
+  challengeSecondsLeft: null,
+  alphabetScore: 0,
+  alphabetMiss: false,
+  mathProblem: null,
+  mathFeedback: null,
+  colorQuestion: null,
+  colorFeedback: null,
+  reflexPrompt: null,
+  reflexResults: [],
+} satisfies Partial<ChallengeState>;
+
+export const CHALLENGE_RESET: ChallengeState = {
+  ...PLAY_RESET,
+  challenge: null,
+  challengeConfig: null,
+  pastChallenges: [],
+  challengeFormOptions: null,
+  challengeNotice: null,
+};
+
+type SliceSet = (
+  partial: Partial<ChallengeState> | ((state: ChallengeState) => Partial<ChallengeState>),
+) => void;
+type SliceGet = () => ChallengeState & { gameid: string | null };
+
+// Replaces the current challenge, resetting play state when it's a new one.
+function applyChallengeMessage(set: SliceSet, message: ChallengeMessage) {
+  set((state) => ({
+    ...(state.challenge?.id !== message.challenge?.id ? PLAY_RESET : {}),
+    challenge: message.challenge,
+    challengeConfig: message.config,
+    ...(message.challenge && message.challenge.status !== "countdown" ? { challengeCountdown: null } : {}),
+  }));
+}
+
+// Feedback for the current challenge only; anything for an old one is dropped.
+function forCurrent(get: SliceGet, challengeId: string, apply: () => void) {
+  if (get().challenge?.id === challengeId) apply();
+}
+
+function registerChallengeListeners(set: SliceSet, get: SliceGet) {
+  socket.on("challengeUpdate", (message: ChallengeMessage) => applyChallengeMessage(set, message));
+  socket.on("challengeState", (message: ChallengeMessage & { formOptions?: ChallengeFormOptions }) => {
+    applyChallengeMessage(set, message);
+    if (message.formOptions) set({ challengeFormOptions: message.formOptions });
+  });
+  socket.on("challengeComplete", (message: ChallengeMessage) => {
+    applyChallengeMessage(set, message);
+    set({ challengeCountdown: null, challengeSecondsLeft: null, reflexPrompt: null });
+  });
+  socket.on("standardChallengeStart", (message: ChallengeMessage & { endsAt: number | null }) => {
+    set({ ...PLAY_RESET, challenge: message.challenge, challengeConfig: message.config });
+    const timeLimitMs = message.config?.timeLimitMs;
+    if (timeLimitMs) set({ challengeSecondsLeft: Math.round(timeLimitMs / 1000) });
+  });
+  socket.on("standardChallengeCountdown", (p: { challengeId: string; secondsLeft: number }) =>
+    forCurrent(get, p.challengeId, () => set({ challengeCountdown: p.secondsLeft })),
+  );
+  socket.on("standardChallengeTimer", (p: { challengeId: string; secondsLeft: number }) =>
+    forCurrent(get, p.challengeId, () => set({ challengeSecondsLeft: p.secondsLeft })),
+  );
+  socket.on("standardChallengeEnd", () => set({ challengeSecondsLeft: null, reflexPrompt: null }));
+  socket.on("pastChallengesList", (p: { challenges: Challenge[] }) => set({ pastChallenges: p.challenges }));
+  socket.on("challengeRejected", (p: { message?: string }) =>
+    set({ challengeNotice: p.message ?? "That didn't work." }),
+  );
+  registerGameListeners(set, get);
+}
+
+function registerGameListeners(set: SliceSet, get: SliceGet) {
+  socket.on("alphabetProgress", (p: { challengeId: string; score: number; correct: boolean }) =>
+    forCurrent(get, p.challengeId, () => set({ alphabetScore: p.score, alphabetMiss: !p.correct })),
+  );
+  socket.on("mathProblem", (p: { challengeId: string; text: string }) =>
+    forCurrent(get, p.challengeId, () => set({ mathProblem: p.text })),
+  );
+  socket.on("mathAnswerFeedback", (p: { challengeId: string; correct: boolean }) =>
+    forCurrent(get, p.challengeId, () => set({ mathFeedback: { correct: p.correct } })),
+  );
+  socket.on("colorQuestion", (p: ColorQuestion & { challengeId: string }) =>
+    forCurrent(get, p.challengeId, () =>
+      set({ colorQuestion: { word: p.word, ink: p.ink, options: p.options } }),
+    ),
+  );
+  socket.on("colorAnswerFeedback", (p: { challengeId: string; correct: boolean; correctColor: string }) =>
+    forCurrent(get, p.challengeId, () =>
+      set({ colorFeedback: { correct: p.correct, correctColor: p.correctColor } }),
+    ),
+  );
+  socket.on("reflexPromptUpdate", (p: ReflexPrompt & { challengeId: string }) =>
+    forCurrent(get, p.challengeId, () =>
+      set({ reflexPrompt: { round: p.round, rounds: p.rounds, state: p.state } }),
+    ),
+  );
+  socket.on("reflexResult", (p: ReflexResult & { challengeId: string }) =>
+    forCurrent(get, p.challengeId, () =>
+      set((state) => ({
+        reflexResults: [
+          ...state.reflexResults,
+          { round: p.round, ms: p.ms, early: p.early, missed: p.missed },
+        ],
+      })),
+    ),
+  );
+}
+
+export function createChallengeSlice(set: SliceSet, get: SliceGet): ChallengeActions {
+  registerChallengeListeners(set, get);
+
+  const withChallenge = (event: string, extra: Record<string, unknown> = {}) => {
+    const { gameid, challenge } = get();
+    if (!challenge) return;
+    socket.emit(event, { gameid, challengeId: challenge.id, ...extra });
+  };
+
+  return {
+    activateChallenge: (draft) => {
+      set({ challengeNotice: null });
+      socket.emit("activateChallenge", { gameid: get().gameid, ...draft });
+    },
+    startChallenge: () => {
+      set({ challengeNotice: null });
+      withChallenge("startChallenge");
+    },
+    cancelChallenge: () => withChallenge("cancelChallenge"),
+    endChallenge: (winner) => withChallenge("endChallenge", { winner }),
+    joinChallenge: () => {
+      set({ challengeNotice: null });
+      withChallenge("joinChallenge");
+    },
+    leaveChallenge: () => withChallenge("leaveChallenge"),
+    submitAlphabetLetter: (letter) => withChallenge("submitAlphabetLetter", { letter }),
+    submitMathAnswer: (answer) => withChallenge("submitMathAnswer", { answer }),
+    submitColorAnswer: (color) => withChallenge("submitColorAnswer", { answer: color }),
+    submitReflexPress: () => withChallenge("submitReflexPress"),
+    requestChallengeState: () => socket.emit("requestChallengeState", { gameid: get().gameid }),
+    requestPastChallenges: () => socket.emit("getPastChallenges", { gameid: get().gameid }),
+    clearChallengeNotice: () => set({ challengeNotice: null }),
+  };
+}
