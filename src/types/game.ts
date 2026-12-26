@@ -42,6 +42,8 @@ export interface PlayerStats {
   debuffsAffectedBy: number;
   pointsStolen: number;
   debuffsDeflected: number;
+  // Optional so results from before feature 12 still render (as 0).
+  minigamesPlayed?: number;
 }
 
 export interface PlayerResult {
@@ -152,6 +154,65 @@ export interface DisconnectedSeats {
   started: boolean;
   players: { username: string; points: number }[];
   hostAvailable: boolean;
+}
+
+// ---- Minigames (minigames spec): values always come from the server ----
+
+export type MinigameId = "quickClick" | "memoryMatch" | "numberGuess" | "trivia";
+
+export interface MinigameConfig {
+  cooldownMs: number;
+  graceMs: number;
+  games: {
+    quickClick: { name: string; durationMs: number; pointsPerClick: number; maxClicks: number };
+    memoryMatch: { name: string; durationMs: number; pairs: number; reward: number; minSolveMs: number };
+    numberGuess: {
+      name: string;
+      min: number;
+      max: number;
+      maxGuesses: number;
+      firstGuessReward: number;
+      penaltyPerGuess: number;
+      minReward: number;
+    };
+    trivia: { name: string; questionCount: number; secondsPerQuestion: number; pointsPerCorrect: number };
+  };
+}
+
+export interface TriviaPrompt {
+  prompt: string;
+  options: string[];
+}
+
+export interface ActiveMinigame {
+  playId: string;
+  game: MinigameId;
+  min?: number;
+  max?: number;
+  maxGuesses?: number;
+  questions?: TriviaPrompt[];
+  secondsPerQuestion?: number;
+}
+
+export interface MinigameResult {
+  playId: string;
+  game: MinigameId;
+  points: number;
+}
+
+export interface NumberGuessFeedback {
+  playId: string;
+  guess: number;
+  hint: "higher" | "lower" | "correct";
+  guessesLeft: number;
+  secret?: number;
+}
+
+export interface TriviaFeedback {
+  playId: string;
+  questionIndex: number;
+  correct: boolean;
+  correctIndex: number;
 }
 
 export const GAME_TYPE_OPTIONS: GameTypeOption[] = [

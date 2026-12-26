@@ -3,6 +3,7 @@ import AutoAwesomeIcon from "@mui/icons-material/AutoAwesome";
 import BoltIcon from "@mui/icons-material/Bolt";
 import PaidOutlinedIcon from "@mui/icons-material/PaidOutlined";
 import ShieldOutlinedIcon from "@mui/icons-material/ShieldOutlined";
+import SportsEsportsIcon from "@mui/icons-material/SportsEsports";
 import TrendingUpIcon from "@mui/icons-material/TrendingUp";
 import type { ComponentType } from "react";
 import type { PlayerStats } from "../types/game";
@@ -62,5 +63,12 @@ export const STAT_DEFINITIONS: StatDefinition[] = [
     highlightLabel: "Most debuffs deflected",
     tone: "buff",
     icon: ShieldOutlinedIcon,
+  },
+  {
+    key: "minigamesPlayed",
+    label: "Minigames played",
+    highlightLabel: "Most minigames played",
+    tone: "neutral",
+    icon: SportsEsportsIcon,
   },
 ];

@@ -23,6 +23,10 @@ vi.mock("../components/host/HostDashboard", () => ({
   default: () => <div>Host dashboard</div>,
 }));
 
+vi.mock("../components/minigames/MinigamesTab", () => ({
+  default: () => <div>Minigames tab</div>,
+}));
+
 function render(ui: ReactElement) {
   return rtlRender(<MemoryRouter>{ui}</MemoryRouter>);
 }
@@ -179,7 +183,7 @@ describe("GamePlayView", () => {
     expect(screen.getByRole("heading", { name: "Store" })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Games" }));
-    expect(screen.getByText("Minigames are coming soon.")).toBeInTheDocument();
+    expect(screen.getByText("Minigames tab")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Challenge" }));
     expect(screen.getByText("Challenges are coming soon.")).toBeInTheDocument();

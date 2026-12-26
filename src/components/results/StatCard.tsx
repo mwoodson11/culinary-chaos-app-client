@@ -56,7 +56,7 @@ export default function StatCard({ player, title }: StatCardProps) {
                 <Icon fontSize="small" />
               </Avatar>
               <Typography variant="h6" fontWeight={700} sx={{ fontFamily: "monospace", mt: 1 }}>
-                {player.stats[definition.key].toLocaleString()}
+                {(player.stats[definition.key] ?? 0).toLocaleString()}
               </Typography>
               <Typography variant="caption" color="text.secondary">
                 {definition.label}

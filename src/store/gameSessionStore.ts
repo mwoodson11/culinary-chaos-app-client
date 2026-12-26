@@ -10,12 +10,17 @@ import {
 import { socket } from "../socket";
 import type {
   ActiveEffect,
+  ActiveMinigame,
   DisconnectedSeats,
   EventLogEntry,
   GameResults,
   GameSettings,
   GameType,
   HostPlayerStatus,
+  MinigameConfig,
+  MinigameId,
+  MinigameResult,
+  NumberGuessFeedback,
   PlayerUnlocks,
   RecipeOption,
   RejoinSnapshot,
@@ -25,6 +30,7 @@ import type {
   StoreItemConfig,
   TimerPayload,
   TimerState,
+  TriviaFeedback,
   ViewingEyeInfo,
 } from "../types/game";
 
@@ -98,6 +104,15 @@ interface GameSessionState {
   notice: string | null;
   // Join screen: the take-over list for a game code, and the last join error.
   seatList: DisconnectedSeats | null;
+  // Minigames (minigames spec). Config comes from the server; cooldowns are
+  // local ready-at timestamps converted from the server's remaining ms.
+  minigameConfig: MinigameConfig | null;
+  minigameReadyAt: Partial<Record<MinigameId, number>>;
+  activeMinigame: ActiveMinigame | null;
+  lastMinigameResult: MinigameResult | null;
+  numberGuessFeedback: NumberGuessFeedback[];
+  triviaFeedback: TriviaFeedback | null;
+  minigameNotice: string | null;
   joinError: string | null;
   storeConfig: Record<string, StoreItemConfig>;
   // Host-only state (populated only on the host's client).
@@ -146,7 +161,20 @@ interface GameSessionState {
   requestDisconnectedSeats: (gameid: string) => void;
   claimSeat: (gameid: string, seat: string) => void;
   clearJoinState: () => void;
+  requestMinigameState: () => void;
+  startMinigame: (game: MinigameId) => void;
+  completeMinigame: (result: { clicks?: number; solved?: boolean }) => void;
+  submitGuess: (guess: number) => void;
+  submitTriviaAnswer: (questionIndex: number, answerIndex: number) => void;
+  cancelMinigame: () => void;
+  clearMinigameResult: () => void;
 }
+
+const MINIGAME_REJECT_MESSAGES: Record<string, string> = {
+  frozen: "You're frozen — hands up! No minigames until it wears off.",
+  inactive: "Minigames are closed right now.",
+  cooldown: "That minigame is cooling down.",
+};
 
 const DEFAULT_SESSION_RESET = {
   gameid: null,
@@ -166,6 +194,13 @@ const DEFAULT_SESSION_RESET = {
   hostConnected: true,
   restoring: false,
   restoreRoute: null as string | null,
+  minigameConfig: null as MinigameConfig | null,
+  minigameReadyAt: {},
+  activeMinigame: null as ActiveMinigame | null,
+  lastMinigameResult: null as MinigameResult | null,
+  numberGuessFeedback: [] as NumberGuessFeedback[],
+  triviaFeedback: null as TriviaFeedback | null,
+  minigameNotice: null as string | null,
   points: 0,
   playerPoints: {},
   timerState: DEFAULT_TIMER_STATE,
@@ -240,6 +275,7 @@ export const useGameSessionStore = create<GameSessionState>((set, get) => {
     set((state) => ({
       timerState: { ...state.timerState, isRunning: false },
       timeUp: true,
+      activeMinigame: null,
     }));
   });
 
@@ -257,9 +293,69 @@ export const useGameSessionStore = create<GameSessionState>((set, get) => {
     set((state) => ({
       gameEnded: true,
       timeUp: false,
+      activeMinigame: null,
       gameResults: payload?.results ?? state.gameResults,
       timerState: { ...state.timerState, isRunning: false },
     }));
+  });
+
+  // ---- minigames ----
+
+  socket.on("minigameState", (payload: { config: MinigameConfig; cooldowns: Record<MinigameId, number> }) => {
+    // Only games actually cooling down get a ready-at time. A zero entry would
+    // read as "now", which a menu clock that's up to a second stale sees as
+    // still in the future — every card would flash "Play again in 0:01".
+    const now = Date.now();
+    const readyAt = Object.fromEntries(
+      Object.entries(payload.cooldowns)
+        .filter(([, remainingMs]) => remainingMs > 0)
+        .map(([game, remainingMs]) => [game, now + remainingMs]),
+    ) as Partial<Record<MinigameId, number>>;
+    set({ minigameConfig: payload.config, minigameReadyAt: readyAt });
+  });
+
+  socket.on("minigameStarted", (payload: ActiveMinigame) => {
+    set({
+      activeMinigame: payload,
+      lastMinigameResult: null,
+      numberGuessFeedback: [],
+      triviaFeedback: null,
+      minigameNotice: null,
+    });
+  });
+
+  socket.on("minigameRejected", (payload: { reason: string }) => {
+    set({ minigameNotice: MINIGAME_REJECT_MESSAGES[payload.reason] ?? "You can't play that right now." });
+  });
+
+  socket.on("numberGuessFeedback", (payload: NumberGuessFeedback) => {
+    set((state) =>
+      state.activeMinigame?.playId === payload.playId
+        ? { numberGuessFeedback: [...state.numberGuessFeedback, payload] }
+        : {},
+    );
+  });
+
+  socket.on("triviaFeedback", (payload: TriviaFeedback) => {
+    set((state) => (state.activeMinigame?.playId === payload.playId ? { triviaFeedback: payload } : {}));
+  });
+
+  socket.on("minigameResult", (payload: MinigameResult) => {
+    set((state) => ({
+      lastMinigameResult: payload,
+      activeMinigame: state.activeMinigame?.playId === payload.playId ? null : state.activeMinigame,
+    }));
+  });
+
+  socket.on("minigameCancelled", (payload: { playId: string; reason: string }) => {
+    set((state) =>
+      state.activeMinigame?.playId === payload.playId
+        ? {
+            activeMinigame: null,
+            minigameNotice: payload.reason === "cancelled" ? null : (MINIGAME_REJECT_MESSAGES[payload.reason] ?? null),
+          }
+        : {},
+    );
   });
 
   socket.on("gameResults", (payload: { results: GameResults }) => {
@@ -599,5 +695,34 @@ export const useGameSessionStore = create<GameSessionState>((set, get) => {
       socket.emit("claimSeat", { gameid, seat });
     },
     clearJoinState: () => set({ seatList: null, joinError: null }),
+    requestMinigameState: () => {
+      socket.emit("getMinigameState", { gameid: get().gameid });
+    },
+    startMinigame: (game) => {
+      set({ minigameNotice: null });
+      socket.emit("minigameStart", { gameid: get().gameid, game });
+    },
+    completeMinigame: (result) => {
+      const { gameid, activeMinigame } = get();
+      if (!activeMinigame) return;
+      socket.emit("minigameComplete", { gameid, playId: activeMinigame.playId, result });
+    },
+    submitGuess: (guess) => {
+      const { gameid, activeMinigame } = get();
+      if (!activeMinigame) return;
+      socket.emit("numberGuess", { gameid, playId: activeMinigame.playId, guess });
+    },
+    submitTriviaAnswer: (questionIndex, answerIndex) => {
+      const { gameid, activeMinigame } = get();
+      if (!activeMinigame) return;
+      socket.emit("triviaAnswer", { gameid, playId: activeMinigame.playId, questionIndex, answerIndex });
+    },
+    cancelMinigame: () => {
+      const { gameid, activeMinigame } = get();
+      if (!activeMinigame) return;
+      socket.emit("minigameCancel", { gameid, playId: activeMinigame.playId });
+      set({ activeMinigame: null });
+    },
+    clearMinigameResult: () => set({ lastMinigameResult: null }),
   };
 });

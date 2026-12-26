@@ -15,12 +15,12 @@ export function computeHighlights(
   definitions: StatDefinition[],
 ): Highlight[] {
   return definitions.map((definition) => {
-    const value = Math.max(0, ...players.map((player) => player.stats[definition.key]));
+    const value = Math.max(0, ...players.map((player) => player.stats[definition.key] ?? 0));
     const usernames =
       value === 0
         ? []
         : players
-            .filter((player) => player.stats[definition.key] === value)
+            .filter((player) => (player.stats[definition.key] ?? 0) === value)
             .map((player) => player.username);
     return { definition, value, usernames };
   });

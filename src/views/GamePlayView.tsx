@@ -23,6 +23,7 @@ import FreezeOverlay from "../components/FreezeOverlay";
 import HostAwayBanner from "../components/HostAwayBanner";
 import HostDashboard from "../components/host/HostDashboard";
 import InventoryModal from "../components/InventoryModal";
+import MinigamesTab from "../components/minigames/MinigamesTab";
 import RecipeTab from "../components/RecipeTab";
 import StoreTab from "../components/StoreTab";
 import TimeUpOverlay from "../components/TimeUpOverlay";
@@ -149,11 +150,7 @@ export default function GamePlayView() {
         {activeTab === "recipe" && <RecipeTab />}
         {activeTab === "designs" && <DesignsTab />}
         {activeTab === "store" && <StoreTab />}
-        {activeTab === "minigames" && (
-          <Typography variant="body2" color="text.secondary" textAlign="center">
-            Minigames are coming soon.
-          </Typography>
-        )}
+        {activeTab === "minigames" && <MinigamesTab />}
         {activeTab === "challenges" && (
           <Typography variant="body2" color="text.secondary" textAlign="center">
             Challenges are coming soon.
