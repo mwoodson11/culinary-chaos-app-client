@@ -24,6 +24,7 @@ import HostDashboard from "../components/host/HostDashboard";
 import InventoryModal from "../components/InventoryModal";
 import RecipeTab from "../components/RecipeTab";
 import StoreTab from "../components/StoreTab";
+import TimeUpOverlay from "../components/TimeUpOverlay";
 import ViewingEyeStatus from "../components/ViewingEyeStatus";
 import { useGameSessionStore } from "../store/gameSessionStore";
 import { formatClock } from "../utils/formatClock";
@@ -126,6 +127,7 @@ export default function GamePlayView() {
       </Box>
 
       <FreezeOverlay />
+      <TimeUpOverlay />
       <ActiveEffectsBar />
       <ViewingEyeStatus />
       <InventoryModal open={inventoryOpen} onClose={() => setInventoryOpen(false)} />

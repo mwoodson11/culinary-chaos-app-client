@@ -27,7 +27,9 @@ function TimerControls() {
   const adjustTimer = useGameSessionStore((state) => state.adjustTimer);
   const pauseTimer = useGameSessionStore((state) => state.pauseTimer);
   const resumeTimer = useGameSessionStore((state) => state.resumeTimer);
-  const outOfTime = timerState.timeRemaining <= 0;
+  // During time's up the host extends from the dialog; these stay disabled.
+  const timeUp = useGameSessionStore((state) => state.timeUp);
+  const outOfTime = timerState.timeRemaining <= 0 || timeUp;
 
   return (
     <Stack
@@ -49,11 +51,11 @@ function TimerControls() {
       >
         {formatClock(timerState.timeRemaining)}
       </Typography>
-      <Button size="small" onClick={() => adjustTimer(ONE_MINUTE)}>
+      <Button size="small" onClick={() => adjustTimer(ONE_MINUTE)} disabled={timeUp}>
         +1 min
       </Button>
       {timerState.isRunning ? (
-        <IconButton size="small" aria-label="Pause timer" onClick={pauseTimer}>
+        <IconButton size="small" aria-label="Pause timer" onClick={pauseTimer} disabled={timeUp}>
           <PauseIcon fontSize="small" />
         </IconButton>
       ) : (

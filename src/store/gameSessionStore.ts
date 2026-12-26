@@ -5,6 +5,7 @@ import { socket } from "../socket";
 import type {
   ActiveEffect,
   EventLogEntry,
+  GameResults,
   GameSettings,
   GameType,
   HostPlayerStatus,
@@ -14,6 +15,7 @@ import type {
   RulesStep,
   StoreItem,
   StoreItemConfig,
+  TimerPayload,
   TimerState,
   ViewingEyeInfo,
 } from "../types/game";
@@ -71,6 +73,10 @@ interface GameSessionState {
   viewingEyeInfo: ViewingEyeInfo | null;
   watchedBy: { username: string; expiresAt: number | null } | null;
   gameEnded: boolean;
+  // The clock hit zero; the game is paused for the host to extend or end.
+  timeUp: boolean;
+  // Frozen when the host ends the game.
+  gameResults: GameResults | null;
   storeConfig: Record<string, StoreItemConfig>;
   // Host-only state (populated only on the host's client).
   hostPlayers: HostPlayerStatus[];
@@ -108,6 +114,9 @@ interface GameSessionState {
     itemName: string,
     patch: { enabled?: boolean; price?: number },
   ) => void;
+  addTime: (seconds: number) => void;
+  requestGameResults: () => void;
+  endSession: () => void;
 }
 
 const DEFAULT_SESSION_RESET = {
@@ -122,6 +131,8 @@ const DEFAULT_SESSION_RESET = {
   rulesStep: "intro" as RulesStep,
   gameLive: false,
   gameEnded: false,
+  timeUp: false,
+  gameResults: null,
   points: 0,
   playerPoints: {},
   timerState: DEFAULT_TIMER_STATE,
@@ -169,17 +180,20 @@ export const useGameSessionStore = create<GameSessionState>((set, get) => {
     set({ gameLive: true });
   });
 
-  socket.on("timerUpdate", (payload: TimerState) => {
-    set({ timerState: payload });
-  });
+  function applyTimerPayload(payload: TimerPayload) {
+    set({
+      timerState: { timeRemaining: payload.timeRemaining, isRunning: payload.isRunning },
+      timeUp: payload.timeUp ?? false,
+    });
+  }
 
-  socket.on("timerState", (payload: TimerState) => {
-    set({ timerState: payload });
-  });
+  socket.on("timerUpdate", applyTimerPayload);
+  socket.on("timerState", applyTimerPayload);
 
   socket.on("timerExpired", () => {
     set((state) => ({
       timerState: { ...state.timerState, isRunning: false },
+      timeUp: true,
     }));
   });
 
@@ -193,8 +207,23 @@ export const useGameSessionStore = create<GameSessionState>((set, get) => {
     }));
   });
 
-  socket.on("gameEnded", () => {
-    set((state) => ({ gameEnded: true, timerState: { ...state.timerState, isRunning: false } }));
+  socket.on("gameEnded", (payload?: { results?: GameResults }) => {
+    set((state) => ({
+      gameEnded: true,
+      timeUp: false,
+      gameResults: payload?.results ?? state.gameResults,
+      timerState: { ...state.timerState, isRunning: false },
+    }));
+  });
+
+  socket.on("gameResults", (payload: { results: GameResults }) => {
+    set({ gameResults: payload.results });
+  });
+
+  // The host closed the room; it no longer exists server-side, so reset
+  // without emitting leaveGame.
+  socket.on("sessionEnded", () => {
+    set(DEFAULT_SESSION_RESET);
   });
 
   socket.on(
@@ -417,6 +446,15 @@ export const useGameSessionStore = create<GameSessionState>((set, get) => {
     },
     updateStoreConfig: (itemId, itemName, patch) => {
       socket.emit("updateStoreConfig", { gameid: get().gameid, itemId, itemName, ...patch });
+    },
+    addTime: (seconds) => {
+      socket.emit("addTime", { gameid: get().gameid, seconds });
+    },
+    requestGameResults: () => {
+      socket.emit("getGameResults", { gameid: get().gameid });
+    },
+    endSession: () => {
+      socket.emit("endSession", { gameid: get().gameid });
     },
   };
 });

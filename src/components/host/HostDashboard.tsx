@@ -8,6 +8,7 @@ import EventLogPanel from "./EventLogPanel";
 import HostHeader from "./HostHeader";
 import HostStoreTab from "./HostStoreTab";
 import PlayerStatusTab from "./PlayerStatusTab";
+import TimeUpDialog from "./TimeUpDialog";
 
 type HostTab = "players" | "challenges" | "store";
 
@@ -60,6 +61,7 @@ export default function HostDashboard() {
         </Box>
         <EventLogPanel />
       </Box>
+      <TimeUpDialog />
     </Box>
   );
 }

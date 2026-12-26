@@ -55,6 +55,7 @@ const {
     viewingEyeInfo: null as ViewingEyeInfo | null,
     watchedBy: null as { username: string; expiresAt: number | null } | null,
     gameEnded: false,
+    timeUp: false,
     storeConfig: {},
   },
 }));
@@ -104,6 +105,22 @@ describe("GamePlayView", () => {
     storeState.viewingEyeInfo = null;
     storeState.watchedBy = null;
     storeState.gameEnded = false;
+    storeState.timeUp = false;
+  });
+
+  it("player: time's up overlays the current tab and leaves it in place when cleared", () => {
+    const { rerender } = render(<GamePlayView />);
+    fireEvent.click(screen.getByRole("button", { name: "Store" }));
+
+    storeState.timeUp = true;
+    rerender(<MemoryRouter><GamePlayView /></MemoryRouter>);
+    expect(screen.getByText("Waiting for the host…")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Store" })).toBeInTheDocument();
+
+    storeState.timeUp = false;
+    rerender(<MemoryRouter><GamePlayView /></MemoryRouter>);
+    expect(screen.queryByText("Waiting for the host…")).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Store" })).toBeInTheDocument();
   });
 
   it("requests timer state and player status on mount", () => {

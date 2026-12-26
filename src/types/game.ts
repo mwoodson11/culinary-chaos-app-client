@@ -29,6 +29,31 @@ export interface TimerState {
   isRunning: boolean;
 }
 
+// Server timer payload (timerUpdate/timerState). timeUp = the clock hit zero
+// and the game is paused for the host to extend or end.
+export interface TimerPayload extends TimerState {
+  timeUp?: boolean;
+}
+
+export interface PlayerStats {
+  pointsEarned: number;
+  buffsUsed: number;
+  debuffsApplied: number;
+  debuffsAffectedBy: number;
+  pointsStolen: number;
+  debuffsDeflected: number;
+}
+
+export interface PlayerResult {
+  username: string;
+  points: number;
+  stats: PlayerStats;
+}
+
+export interface GameResults {
+  players: PlayerResult[];
+}
+
 export interface Ingredient {
   id: string;
   name: string;
