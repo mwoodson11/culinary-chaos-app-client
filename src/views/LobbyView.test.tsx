@@ -42,6 +42,8 @@ vi.mock("../store/gameSessionStore", () => ({
         updateGameSettings: typeof updateGameSettingsMock;
         leaveGame: typeof leaveGameMock;
         startGame: typeof startGameMock;
+        requestChallengeState: () => void;
+        challengeFormOptions: null;
       },
     ) => unknown,
   ) =>
@@ -51,6 +53,8 @@ vi.mock("../store/gameSessionStore", () => ({
       updateGameSettings: updateGameSettingsMock,
       leaveGame: leaveGameMock,
       startGame: startGameMock,
+      requestChallengeState: () => {},
+      challengeFormOptions: null,
     }),
 }));
 
@@ -170,6 +174,7 @@ describe("LobbyView", () => {
     expect(updateGameSettingsMock).toHaveBeenCalledWith({
       gameTimeMinutes: 15,
       startingPoints: 100,
+      automatedChallenges: { enabled: false, mode: "time", schedule: [] },
     });
   });
 
@@ -191,6 +196,8 @@ describe("LobbyView", () => {
     ).toBeInTheDocument();
     expect(screen.queryByText("Layer Cake")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Edit" })).not.toBeInTheDocument();
+    expect(screen.getByText("Automated challenges")).toBeInTheDocument();
+    expect(screen.getByText("Off")).toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: "Start game" }),
     ).not.toBeInTheDocument();

@@ -7,16 +7,11 @@ import {
   Button,
   ButtonBase,
   Chip,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
   List,
   ListItem,
   ListItemAvatar,
   ListItemText,
   Stack,
-  TextField,
   Typography,
 } from "@mui/material";
 import { useEffect, useState } from "react";
@@ -26,6 +21,8 @@ import {
   RECIPE_SELECTION_DESCRIPTION,
   RECIPE_SELECTION_LIMIT,
 } from "../data/recipes";
+import GameSettingsDialog from "../components/lobby/GameSettingsDialog";
+import { automationSummary } from "../components/lobby/scheduleDraft";
 import { useGameSessionStore } from "../store/gameSessionStore";
 import type { RecipeOption } from "../types/game";
 
@@ -42,9 +39,6 @@ export default function LobbyView() {
   const updateRecipeSelection = useGameSessionStore(
     (state) => state.updateRecipeSelection,
   );
-  const updateGameSettings = useGameSessionStore(
-    (state) => state.updateGameSettings,
-  );
   const leaveGame = useGameSessionStore((state) => state.leaveGame);
   const startGame = useGameSessionStore((state) => state.startGame);
   const gameStarted = useGameSessionStore((state) => state.gameStarted);
@@ -54,12 +48,6 @@ export default function LobbyView() {
   }, [gameStarted, navigate]);
 
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [draftGameTime, setDraftGameTime] = useState(
-    String(gameSettings.gameTimeMinutes),
-  );
-  const [draftStartingPoints, setDraftStartingPoints] = useState(
-    String(gameSettings.startingPoints),
-  );
 
   const isHost = role === "host";
   const hasEnoughPlayers = players.length >= 2;
@@ -87,28 +75,7 @@ export default function LobbyView() {
     updateRecipeSelection([...selectedRecipe, option]);
   };
 
-  const openSettings = () => {
-    setDraftGameTime(String(gameSettings.gameTimeMinutes));
-    setDraftStartingPoints(String(gameSettings.startingPoints));
-    setSettingsOpen(true);
-  };
-
-  const draftGameTimeMinutes = Number(draftGameTime);
-  const draftPoints = Number(draftStartingPoints);
-  const settingsValid =
-    Number.isFinite(draftGameTimeMinutes) &&
-    draftGameTimeMinutes > 0 &&
-    Number.isFinite(draftPoints) &&
-    draftPoints >= 0;
-
-  const saveSettings = () => {
-    if (!settingsValid) return;
-    updateGameSettings({
-      gameTimeMinutes: draftGameTimeMinutes,
-      startingPoints: draftPoints,
-    });
-    setSettingsOpen(false);
-  };
+  const openSettings = () => setSettingsOpen(true);
 
   const handleLeave = () => {
     leaveGame();
@@ -267,6 +234,14 @@ export default function LobbyView() {
             </Typography>
             <Typography variant="body2">{gameSettings.startingPoints}</Typography>
           </Stack>
+          <Stack direction="row" justifyContent="space-between">
+            <Typography variant="body2" color="text.secondary">
+              Automated challenges
+            </Typography>
+            <Typography variant="body2">
+              {automationSummary(gameSettings.automatedChallenges)}
+            </Typography>
+          </Stack>
         </Stack>
       </Box>
 
@@ -302,37 +277,9 @@ export default function LobbyView() {
         </>
       )}
 
-      <Dialog open={settingsOpen} onClose={() => setSettingsOpen(false)}>
-        <DialogTitle>Game settings</DialogTitle>
-        <DialogContent>
-          <Stack spacing={2} sx={{ mt: 1, minWidth: 280 }}>
-            <TextField
-              label="Game time (minutes)"
-              type="number"
-              value={draftGameTime}
-              onChange={(event) => setDraftGameTime(event.target.value)}
-              inputProps={{ min: 1 }}
-            />
-            <TextField
-              label="Starting points"
-              type="number"
-              value={draftStartingPoints}
-              onChange={(event) => setDraftStartingPoints(event.target.value)}
-              inputProps={{ min: 0 }}
-            />
-          </Stack>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setSettingsOpen(false)}>Cancel</Button>
-          <Button
-            variant="contained"
-            disabled={!settingsValid}
-            onClick={saveSettings}
-          >
-            Save settings
-          </Button>
-        </DialogActions>
-      </Dialog>
+      {settingsOpen && (
+        <GameSettingsDialog open onClose={() => setSettingsOpen(false)} />
+      )}
     </Stack>
   );
 }

@@ -15,6 +15,8 @@ const OPTIONS: ChallengeFormOptions = {
   maxNameLength: 60,
   maxDescriptionLength: 140,
   minParticipants: { standard: 2, inPerson: 1 },
+  maxScheduledChallenges: 10,
+  joinWindowMs: 30_000,
   games: [
     { id: "alphabet", name: "Type the Alphabet" },
     { id: "quickMaths", name: "Quick Maths" },

@@ -11,6 +11,24 @@ export interface GameTypeOption {
 export interface GameSettings {
   gameTimeMinutes: number;
   startingPoints: number;
+  // Optional: absent means off (automated-challenges spec).
+  automatedChallenges?: AutomatedChallengesSettings;
+}
+
+export type AutomationMode = "time" | "purchases";
+
+// One row of the host's schedule: `at` is a minute in time mode, a purchase
+// count in purchases mode.
+export interface ScheduledChallenge {
+  at: number;
+  game: ChallengeGame;
+  reward: ChallengeReward;
+}
+
+export interface AutomatedChallengesSettings {
+  enabled: boolean;
+  mode: AutomationMode;
+  schedule: ScheduledChallenge[];
 }
 
 export interface RecipeOption {
@@ -274,7 +292,10 @@ export interface Challenge {
   endsAt?: number;
   winners: string[];
   createdAt: number;
-  cancelReason?: "host" | "timeUp" | "gameEnded";
+  cancelReason?: "host" | "timeUp" | "gameEnded" | "notEnoughPlayers";
+  // Opened by the schedule; it starts on its own at autoStartsAt.
+  automated?: boolean;
+  autoStartsAt?: number;
 }
 
 // The game's display values from the server's CHALLENGE_CONFIG.
@@ -299,6 +320,8 @@ export interface ChallengeFormOptions {
   maxNameLength: number;
   maxDescriptionLength: number;
   minParticipants: Record<ChallengeType, number>;
+  maxScheduledChallenges: number;
+  joinWindowMs: number;
   games: { id: ChallengeGame; name: string }[];
 }
 

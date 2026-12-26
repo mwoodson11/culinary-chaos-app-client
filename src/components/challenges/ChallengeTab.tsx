@@ -5,6 +5,7 @@ import type { Challenge } from "../../types/game";
 import { challengeOutcome, formatChallengeScore } from "../../utils/challengeText";
 import { formatClock } from "../../utils/formatClock";
 import AlphabetGame from "./AlphabetGame";
+import AutoStartCountdown from "./AutoStartCountdown";
 import ChallengeHeader from "./ChallengeHeader";
 import ColorSchemeGame from "./ColorSchemeGame";
 import ParticipantChips from "./ParticipantChips";
@@ -39,14 +40,20 @@ function OpenBody({ challenge, username }: { challenge: Challenge; username: str
   const leave = useGameSessionStore((state) => state.leaveChallenge);
   if (!challenge.participants.includes(username)) {
     return (
-      <Button variant="contained" fullWidth onClick={join}>
-        Join challenge
-      </Button>
+      <Stack spacing={1}>
+        <AutoStartCountdown challenge={challenge} />
+        <Button variant="contained" fullWidth onClick={join}>
+          Join challenge
+        </Button>
+      </Stack>
     );
   }
   return (
     <Stack spacing={1} alignItems="center">
-      <Typography variant="body2">You&apos;re in! Waiting for the host to start.</Typography>
+      <AutoStartCountdown challenge={challenge} />
+      <Typography variant="body2">
+        {challenge.automated ? "You're in! It starts on its own." : "You're in! Waiting for the host to start."}
+      </Typography>
       <Button size="small" onClick={leave}>
         Leave
       </Button>

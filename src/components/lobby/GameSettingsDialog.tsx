@@ -1,0 +1,137 @@
+import CloseIcon from "@mui/icons-material/Close";
+import RestartAltIcon from "@mui/icons-material/RestartAlt";
+import SettingsOutlinedIcon from "@mui/icons-material/SettingsOutlined";
+import {
+  Avatar,
+  Box,
+  Button,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
+  Divider,
+  IconButton,
+  Stack,
+  TextField,
+  Typography,
+} from "@mui/material";
+import { useEffect, useState } from "react";
+import { useGameSessionStore } from "../../store/gameSessionStore";
+import type { GameSettings } from "../../types/game";
+import AutomatedChallengesSection from "./AutomatedChallengesSection";
+import { AUTOMATION_OFF, fromSettings, isAutomationValid, toSettings, type AutomationDraft } from "./scheduleDraft";
+
+const DEFAULTS = { gameTime: "20", startingPoints: "100" };
+
+const isWhole = (value: string, min: number) => value !== "" && Number.isInteger(Number(value)) && Number(value) >= min;
+
+interface GameSettingsDialogProps {
+  open: boolean;
+  onClose: () => void;
+}
+
+// The host's lobby "Game settings" dialog (game-settings spec;
+// HostLobbyEditRules1/2.png). Edits a draft; nothing changes until Save.
+export default function GameSettingsDialog({ open, onClose }: GameSettingsDialogProps) {
+  const gameSettings = useGameSessionStore((state) => state.gameSettings);
+  const options = useGameSessionStore((state) => state.challengeFormOptions);
+  const updateGameSettings = useGameSessionStore((state) => state.updateGameSettings);
+  const requestChallengeState = useGameSessionStore((state) => state.requestChallengeState);
+
+  const [gameTime, setGameTime] = useState(String(gameSettings.gameTimeMinutes));
+  const [startingPoints, setStartingPoints] = useState(String(gameSettings.startingPoints));
+  const [automation, setAutomation] = useState<AutomationDraft>(() => fromSettings(gameSettings.automatedChallenges));
+
+  // The draft starts from the saved settings when the dialog mounts (it's
+  // only mounted while open), so lobby updates arriving mid-edit never wipe
+  // it. Fetch the choices (game list, default reward, limits) the rows need.
+  useEffect(() => {
+    requestChallengeState();
+  }, [requestChallengeState]);
+
+  const maxPoints = options?.maxPointsReward ?? Number.MAX_SAFE_INTEGER;
+  const valid = isWhole(gameTime, 1) && isWhole(startingPoints, 0) && isAutomationValid(automation, maxPoints);
+
+  const save = () => {
+    if (!valid) return;
+    const settings: GameSettings = {
+      gameTimeMinutes: Number(gameTime),
+      startingPoints: Number(startingPoints),
+      automatedChallenges: toSettings(automation),
+    };
+    updateGameSettings(settings);
+    onClose();
+  };
+
+  const reset = () => {
+    setGameTime(DEFAULTS.gameTime);
+    setStartingPoints(DEFAULTS.startingPoints);
+    setAutomation(AUTOMATION_OFF);
+  };
+
+  return (
+    <Dialog open={open} onClose={onClose} fullWidth maxWidth="sm" aria-labelledby="game-settings-title">
+      <DialogTitle component="div">
+        <Stack direction="row" spacing={1.5} alignItems="center">
+          <Avatar variant="rounded" sx={{ bgcolor: "action.hover", color: "text.secondary" }}>
+            <SettingsOutlinedIcon />
+          </Avatar>
+          <Box sx={{ flex: 1 }}>
+            <Typography id="game-settings-title" variant="h6" component="h2" fontWeight={700}>
+              Game settings
+            </Typography>
+            <Typography variant="body2" color="text.secondary">
+              Configure parameters before starting.
+            </Typography>
+          </Box>
+          <IconButton aria-label="Close" onClick={onClose}>
+            <CloseIcon />
+          </IconButton>
+        </Stack>
+      </DialogTitle>
+      <Divider />
+      <DialogContent>
+        <Stack spacing={3} sx={{ textAlign: "left" }}>
+          <Stack spacing={1.5}>
+            <Typography variant="subtitle1" fontWeight={700}>
+              Basic settings
+            </Typography>
+            <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
+              <TextField
+                fullWidth
+                label="Game time (minutes)"
+                value={gameTime}
+                onChange={(event) => setGameTime(event.target.value.replace(/[^0-9.]/g, ""))}
+                error={!isWhole(gameTime, 1)}
+                slotProps={{ htmlInput: { inputMode: "numeric" } }}
+              />
+              <TextField
+                fullWidth
+                label="Starting points"
+                value={startingPoints}
+                onChange={(event) => setStartingPoints(event.target.value.replace(/[^0-9.]/g, ""))}
+                error={!isWhole(startingPoints, 0)}
+                slotProps={{ htmlInput: { inputMode: "numeric" } }}
+              />
+            </Stack>
+          </Stack>
+          <AutomatedChallengesSection
+            draft={automation}
+            onChange={setAutomation}
+            options={options}
+            gameTimeMinutes={Number(gameTime) || 0}
+          />
+        </Stack>
+      </DialogContent>
+      <Divider />
+      <DialogActions sx={{ px: 3, py: 2 }}>
+        <Button variant="outlined" startIcon={<RestartAltIcon />} onClick={reset}>
+          Reset to defaults
+        </Button>
+        <Button variant="contained" disabled={!valid} onClick={save}>
+          Save settings
+        </Button>
+      </DialogActions>
+    </Dialog>
+  );
+}

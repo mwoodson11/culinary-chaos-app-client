@@ -41,6 +41,7 @@ const CANCEL_TEXT: Record<NonNullable<Challenge["cancelReason"]>, string> = {
   host: "The host cancelled this challenge.",
   timeUp: "Cancelled — time's up.",
   gameEnded: "Cancelled — the game ended.",
+  notEnoughPlayers: "Cancelled — not enough players joined.",
 };
 
 // One line saying how a finished challenge turned out, from `viewer`'s seat

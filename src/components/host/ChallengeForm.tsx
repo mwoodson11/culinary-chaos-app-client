@@ -1,20 +1,16 @@
 import { Button, MenuItem, Paper, Stack, TextField, Typography } from "@mui/material";
 import { useState, type FormEvent } from "react";
-import { HOST_GRANTABLE_BUFFS, HOST_GRANTABLE_DEBUFFS } from "../../data/buffsDebuffs";
 import { useGameSessionStore } from "../../store/gameSessionStore";
 import type { ChallengeDraft, ChallengeFormOptions, ChallengeGame, ChallengeType } from "../../types/game";
-
-type RewardKind = "points" | "buff" | "debuff";
+import { initialRewardDraft, isRewardDraftValid, toReward, type RewardDraft } from "../../utils/rewardDraft";
+import RewardPicker from "../challenges/RewardPicker";
 
 interface FormState {
   type: ChallengeType;
   game: ChallengeGame;
   description: string;
   name: string;
-  rewardKind: RewardKind;
-  points: string;
-  buffId: string;
-  debuffId: string;
+  reward: RewardDraft;
 }
 
 function initialForm(options: ChallengeFormOptions): FormState {
@@ -23,62 +19,22 @@ function initialForm(options: ChallengeFormOptions): FormState {
     game: options.games[0]?.id ?? "alphabet",
     description: "",
     name: "",
-    rewardKind: "points",
-    points: String(options.defaultPointsReward),
-    buffId: HOST_GRANTABLE_BUFFS[0].id,
-    debuffId: HOST_GRANTABLE_DEBUFFS[0].id,
+    reward: initialRewardDraft(options.defaultPointsReward),
   };
 }
 
 function toDraft(form: FormState): ChallengeDraft {
-  const reward =
-    form.rewardKind === "points"
-      ? { kind: "points" as const, amount: Number(form.points) }
-      : form.rewardKind === "buff"
-        ? { kind: "buff" as const, id: form.buffId }
-        : { kind: "debuff" as const, id: form.debuffId };
   return {
     type: form.type,
     ...(form.type === "standard" ? { game: form.game } : { description: form.description.trim() }),
     name: form.name.trim() || undefined,
-    reward,
+    reward: toReward(form.reward),
   };
 }
 
 function isValid(form: FormState, options: ChallengeFormOptions): boolean {
   if (form.type === "inPerson" && form.description.trim() === "") return false;
-  if (form.rewardKind !== "points") return true;
-  const amount = Number(form.points);
-  return Number.isInteger(amount) && amount >= 1 && amount <= options.maxPointsReward;
-}
-
-function RewardField({ form, update }: { form: FormState; update: (patch: Partial<FormState>) => void }) {
-  if (form.rewardKind === "points") {
-    return (
-      <TextField
-        label="Points amount"
-        value={form.points}
-        onChange={(event) => update({ points: event.target.value.replace(/[^0-9]/g, "") })}
-        slotProps={{ htmlInput: { inputMode: "numeric" } }}
-      />
-    );
-  }
-  const isBuff = form.rewardKind === "buff";
-  const choices = isBuff ? HOST_GRANTABLE_BUFFS : HOST_GRANTABLE_DEBUFFS;
-  return (
-    <TextField
-      select
-      label={isBuff ? "Buff for the winner" : "Debuff for everyone else"}
-      value={isBuff ? form.buffId : form.debuffId}
-      onChange={(event) => update(isBuff ? { buffId: event.target.value } : { debuffId: event.target.value })}
-    >
-      {choices.map((choice) => (
-        <MenuItem key={choice.id} value={choice.id}>
-          {choice.name}
-        </MenuItem>
-      ))}
-    </TextField>
-  );
+  return isRewardDraftValid(form.reward, options.maxPointsReward);
 }
 
 // "Create new challenge" (HostGameChallenges.png). Choices and limits come
@@ -138,17 +94,10 @@ export default function ChallengeForm({ options }: { options: ChallengeFormOptio
           onChange={(event) => update({ name: event.target.value })}
           slotProps={{ htmlInput: { maxLength: options.maxNameLength }, inputLabel: { shrink: true } }}
         />
-        <TextField
-          select
-          label="Reward type"
-          value={form.rewardKind}
-          onChange={(event) => update({ rewardKind: event.target.value as RewardKind })}
-        >
-          <MenuItem value="points">Points</MenuItem>
-          <MenuItem value="buff">Buff (winner)</MenuItem>
-          <MenuItem value="debuff">Debuff (everyone else)</MenuItem>
-        </TextField>
-        <RewardField form={form} update={update} />
+        <RewardPicker
+          value={form.reward}
+          onChange={(patch) => setForm((current) => ({ ...current, reward: { ...current.reward, ...patch } }))}
+        />
         <Stack direction="row" spacing={1.5}>
           <Button type="submit" variant="contained" size="large" sx={{ flex: 1 }} disabled={!isValid(form, options)}>
             Activate challenge

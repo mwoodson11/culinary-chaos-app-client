@@ -1,0 +1,210 @@
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("../../socket", () => ({ socket: { on: vi.fn(), emit: vi.fn() } }));
+
+import { socket } from "../../socket";
+import { useGameSessionStore } from "../../store/gameSessionStore";
+import type { Challenge, ChallengeFormOptions } from "../../types/game";
+import ChallengeTab from "../challenges/ChallengeTab";
+import GameSettingsDialog from "./GameSettingsDialog";
+import { automationSummary } from "./scheduleDraft";
+
+const OPTIONS: ChallengeFormOptions = {
+  defaultPointsReward: 100,
+  maxPointsReward: 9999,
+  maxNameLength: 60,
+  maxDescriptionLength: 140,
+  minParticipants: { standard: 2, inPerson: 1 },
+  maxScheduledChallenges: 10,
+  joinWindowMs: 30_000,
+  games: [
+    { id: "alphabet", name: "Type the Alphabet" },
+    { id: "quickMaths", name: "Quick Maths" },
+    { id: "reflex", name: "Reflex Test" },
+    { id: "colorScheme", name: "Color Scheme" },
+  ],
+};
+
+function setup(state: Partial<ReturnType<typeof useGameSessionStore.getState>> = {}) {
+  useGameSessionStore.getState().leaveGame();
+  useGameSessionStore.setState({
+    gameid: "1001",
+    role: "host",
+    username: null,
+    selectedRecipe: [{ id: "layer-cake", name: "Layer Cake" }],
+    gameSettings: { gameTimeMinutes: 15, startingPoints: 100 },
+    challengeFormOptions: OPTIONS,
+    ...state,
+  });
+  vi.clearAllMocks();
+}
+
+function choose(label: string, option: string) {
+  fireEvent.mouseDown(screen.getByRole("combobox", { name: label }));
+  fireEvent.click(within(screen.getByRole("listbox")).getByRole("option", { name: option }));
+}
+
+const lastLobbySync = () =>
+  vi.mocked(socket.emit).mock.calls.filter(([event]) => event === "updateLobbySelection").at(-1)?.[1];
+
+describe("Game settings dialog — automated challenges", () => {
+  beforeEach(() => setup());
+
+  it("requests the form options when it opens", () => {
+    render(<GameSettingsDialog open onClose={() => {}} />);
+    expect(socket.emit).toHaveBeenCalledWith("requestChallengeState", { gameid: "1001" });
+  });
+
+  it("builds a schedule and saves it, sorted, with the settings", () => {
+    render(<GameSettingsDialog open onClose={() => {}} />);
+    fireEvent.click(screen.getByRole("switch", { name: "Automated challenges" }));
+    fireEvent.change(screen.getByLabelText("Challenge 1: Minute"), { target: { value: "10" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add challenge" }));
+    fireEvent.change(screen.getByLabelText("Challenge 2: Minute"), { target: { value: "5" } });
+    fireEvent.change(screen.getByLabelText("Challenge 2: Points amount"), { target: { value: "250" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save settings" }));
+
+    expect(lastLobbySync()).toMatchObject({
+      gameSettings: {
+        gameTimeMinutes: 15,
+        startingPoints: 100,
+        automatedChallenges: {
+          enabled: true,
+          mode: "time",
+          schedule: [
+            { at: 5, game: "alphabet", reward: { kind: "points", amount: 250 } },
+            { at: 10, game: "alphabet", reward: { kind: "points", amount: 100 } },
+          ],
+        },
+      },
+    });
+  });
+
+  it("saves each row's chosen game", () => {
+    render(<GameSettingsDialog open onClose={() => {}} />);
+    fireEvent.click(screen.getByRole("switch", { name: "Automated challenges" }));
+    fireEvent.change(screen.getByLabelText("Challenge 1: Minute"), { target: { value: "3" } });
+    choose("Challenge 1: Game", "Quick Maths");
+    fireEvent.click(screen.getByRole("button", { name: "Save settings" }));
+    expect(lastLobbySync()).toMatchObject({
+      gameSettings: { automatedChallenges: { schedule: [{ at: 3, game: "quickMaths" }] } },
+    });
+  });
+
+  it("saves a debuff reward for a row", () => {
+    render(<GameSettingsDialog open onClose={() => {}} />);
+    fireEvent.click(screen.getByRole("switch", { name: "Automated challenges" }));
+    fireEvent.change(screen.getByLabelText("Challenge 1: Minute"), { target: { value: "3" } });
+    choose("Challenge 1: Reward type", "Debuff (everyone else)");
+    fireEvent.click(screen.getByRole("button", { name: "Save settings" }));
+    expect(lastLobbySync()).toMatchObject({
+      gameSettings: { automatedChallenges: { schedule: [{ at: 3, reward: { kind: "debuff", id: "freeze" } }] } },
+    });
+  });
+
+  it("switches the threshold label for purchases mode", () => {
+    render(<GameSettingsDialog open onClose={() => {}} />);
+    fireEvent.click(screen.getByRole("switch", { name: "Automated challenges" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Purchases" }));
+    expect(screen.getByLabelText("Challenge 1: After purchases")).toBeInTheDocument();
+  });
+
+  it("an invalid threshold blocks Save", () => {
+    render(<GameSettingsDialog open onClose={() => {}} />);
+    fireEvent.click(screen.getByRole("switch", { name: "Automated challenges" }));
+    fireEvent.change(screen.getByLabelText("Challenge 1: Minute"), { target: { value: "2.5" } });
+    expect(screen.getByText("Use a whole number of 1 or more")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Save settings" })).toBeDisabled();
+  });
+
+  it("hints when a minute is past the game time", () => {
+    render(<GameSettingsDialog open onClose={() => {}} />);
+    fireEvent.click(screen.getByRole("switch", { name: "Automated challenges" }));
+    fireEvent.change(screen.getByLabelText("Challenge 1: Minute"), { target: { value: "20" } });
+    expect(screen.getByText("Past the game time; fires only if time is added")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Save settings" })).toBeEnabled();
+  });
+
+  it("Reset to defaults turns automation off and clears the schedule", () => {
+    setup({
+      gameSettings: {
+        gameTimeMinutes: 30,
+        startingPoints: 500,
+        automatedChallenges: {
+          enabled: true,
+          mode: "purchases",
+          schedule: [{ at: 4, game: "reflex", reward: { kind: "points", amount: 50 } }],
+        },
+      },
+    });
+    render(<GameSettingsDialog open onClose={() => {}} />);
+    expect(screen.getByLabelText("Challenge 1: After purchases")).toHaveValue("4");
+    fireEvent.click(screen.getByRole("button", { name: "Reset to defaults" }));
+    expect(screen.queryByLabelText("Challenge 1: After purchases")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Save settings" }));
+    expect(lastLobbySync()).toMatchObject({
+      gameSettings: {
+        gameTimeMinutes: 20,
+        startingPoints: 100,
+        automatedChallenges: { enabled: false, schedule: [] },
+      },
+    });
+  });
+
+  it("requires whole-number basic settings", () => {
+    render(<GameSettingsDialog open onClose={() => {}} />);
+    fireEvent.change(screen.getByLabelText("Starting points"), { target: { value: "150.5" } });
+    expect(screen.getByRole("button", { name: "Save settings" })).toBeDisabled();
+  });
+
+  it("summarizes the schedule for players", () => {
+    expect(automationSummary(undefined)).toBe("Off");
+    expect(
+      automationSummary({
+        enabled: true,
+        mode: "time",
+        schedule: [
+          { at: 1, game: "alphabet", reward: { kind: "points", amount: 1 } },
+          { at: 2, game: "reflex", reward: { kind: "points", amount: 1 } },
+          { at: 3, game: "quickMaths", reward: { kind: "points", amount: 1 } },
+        ],
+      }),
+    ).toBe("On, 3 scheduled");
+  });
+});
+
+describe("automated challenge countdown", () => {
+  // Always restore real time, even if an assertion fails, so fake time can't
+  // leak into other tests.
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("shows Starts in m:ss on the player's card", () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"] });
+    vi.setSystemTime(1_000_000);
+    const challenge: Challenge = {
+      id: "c1",
+      type: "standard",
+      game: "quickMaths",
+      name: "Quick Maths Challenge",
+      description: "Solve fast",
+      reward: { kind: "points", amount: 100 },
+      status: "open",
+      participants: [],
+      progress: {},
+      winners: [],
+      createdAt: 0,
+      automated: true,
+      autoStartsAt: 1_025_000,
+    };
+    setup({ role: "player", username: "Mark", challenge });
+    render(<ChallengeTab />);
+    expect(screen.getByText("Starts in 0:25")).toBeInTheDocument();
+    act(() => {
+      vi.advanceTimersByTime(5_000);
+    });
+    expect(screen.getByText("Starts in 0:20")).toBeInTheDocument();
+  });
+});

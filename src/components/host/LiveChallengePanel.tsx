@@ -3,6 +3,7 @@ import { useGameSessionStore } from "../../store/gameSessionStore";
 import type { Challenge, ChallengeFormOptions } from "../../types/game";
 import { formatChallengeScore } from "../../utils/challengeText";
 import { formatClock } from "../../utils/formatClock";
+import AutoStartCountdown from "../challenges/AutoStartCountdown";
 import ChallengeHeader from "../challenges/ChallengeHeader";
 
 function ParticipantProgressList({ challenge }: { challenge: Challenge }) {
@@ -60,8 +61,9 @@ function PanelStatus({ challenge, options }: { challenge: Challenge; options: Ch
       const needed = min - challenge.participants.length;
       return (
         <Stack spacing={0.5}>
+          <AutoStartCountdown challenge={challenge} />
           <Button variant="contained" size="large" disabled={needed > 0} onClick={startChallenge}>
-            Start challenge
+            {challenge.automated ? "Start now" : "Start challenge"}
           </Button>
           {needed > 0 && (
             <Typography variant="caption" color="text.secondary">
