@@ -590,7 +590,7 @@ export const useGameSessionStore = create<GameSessionState>((set, get) => {
       socket.emit("createGame", { gameType });
     },
     joinGame: (username, gameid) => {
-      set({ username, role: "player", usernameTaken: false });
+      set({ username, role: "player", usernameTaken: false, joinError: null });
       socket.emit("joinGame", { username, gameid });
     },
     clearUsernameTaken: () => set({ usernameTaken: false }),

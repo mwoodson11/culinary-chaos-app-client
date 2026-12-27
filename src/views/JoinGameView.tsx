@@ -64,6 +64,9 @@ function SeatTakeover({ seats, onClaim }: { seats: DisconnectedSeats; onClaim: (
   );
 }
 
+// Matches the server's limit (player-names spec).
+const MAX_NAME_LENGTH = 20;
+
 export default function JoinGameView() {
   const navigate = useNavigate();
   const gameid = useGameSessionStore((state) => state.gameid);
@@ -142,6 +145,7 @@ export default function JoinGameView() {
               fullWidth
               value={username}
               onChange={(event) => setUsername(event.target.value)}
+              inputProps={{ maxLength: MAX_NAME_LENGTH }}
               sx={{ mb: 2 }}
             />
             <Button

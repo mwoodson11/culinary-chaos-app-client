@@ -63,6 +63,25 @@ describe("JoinGameView", () => {
     expect(socket.emit).toHaveBeenCalledWith("joinGame", { username: "Mark", gameid: "1234" });
   });
 
+  it("limits the name to 20 characters", () => {
+    renderJoin();
+    expect(screen.getByLabelText("Your name")).toHaveAttribute("maxlength", "20");
+  });
+
+  it("shows why a name was refused, and clears it on the next try", () => {
+    renderJoin();
+    enterCode("1234");
+    fireEvent.change(screen.getByLabelText("Your name"), { target: { value: "host" } });
+    fireEvent.click(screen.getByRole("button", { name: "Join game" }));
+    fromServer("error", { message: '"host" is reserved. Pick another name.' });
+    expect(screen.getByText('"host" is reserved. Pick another name.')).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText("Your name"), { target: { value: "Mark" } });
+    fireEvent.click(screen.getByRole("button", { name: "Join game" }));
+    expect(screen.queryByText(/is reserved/)).not.toBeInTheDocument();
+    expect(socket.emit).toHaveBeenLastCalledWith("joinGame", { username: "Mark", gameid: "1234" });
+  });
+
   it("shows an alert when the username is taken", () => {
     useGameSessionStore.setState({ usernameTaken: true });
     renderJoin();
