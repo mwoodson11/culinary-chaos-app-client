@@ -132,21 +132,29 @@ describe("PlayerStatusRow", () => {
     });
   });
 
-  it("Grant debuff lists only timed debuffs and emits hostAddDebuff", () => {
+  it("Grant debuff lists only debuffs that last and emits hostAddDebuff", () => {
     render(<PlayerStatusRow player={player()} />);
 
     fireEvent.click(screen.getByRole("button", { name: "Grant debuff to Mark" }));
     const options = screen.getAllByRole("menuitem").map((item) => item.textContent);
-    expect(options).toHaveLength(3);
-    expect(options).not.toContain("Steal Points");
-    expect(options).not.toContain("Steal Item");
-    expect(options).not.toContain("Viewing Eye");
+    expect(options).toEqual(["Freeze Player", "Store Closed", "Solar Flare", "Dirty Hands"]);
 
     fireEvent.click(screen.getAllByRole("menuitem")[0]);
     expect(socket.emit).toHaveBeenCalledWith("hostAddDebuff", {
       gameid: "1001",
       username: "Mark",
       debuffId: "freeze",
+    });
+  });
+
+  it("shows Dirty Hands as a chip the host can remove", () => {
+    const item = { id: "dirty-hands", name: "Dirty Hands", category: "debuff" as const, price: 150 };
+    render(<PlayerStatusRow player={player({ activeDebuffs: { "dirty-hands": { item, expiresAt: null } } })} />);
+    fireEvent.click(screen.getByLabelText("Remove Dirty Hands from Mark"));
+    expect(socket.emit).toHaveBeenCalledWith("hostRemoveDebuff", {
+      gameid: "1001",
+      username: "Mark",
+      debuffId: "dirty-hands",
     });
   });
 

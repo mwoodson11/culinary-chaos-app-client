@@ -6,6 +6,8 @@ import { useGameSessionStore } from "../store/gameSessionStore";
 import type { ActiveEffect } from "../types/game";
 import { formatRemaining } from "../utils/formatDuration";
 
+const OVERLAY_DEBUFF_IDS = ["freeze", "dirty-hands"];
+
 function isActive(effect: ActiveEffect, now: number): boolean {
   return effect.expiresAt === null || effect.expiresAt > now;
 }
@@ -24,10 +26,10 @@ export default function ActiveEffectsBar() {
   const now = useNow();
 
   const buffEffects = Object.values(activeBuffs).filter((effect) => isActive(effect, now));
-  // Freeze has its own full-screen overlay, so it's excluded here to avoid a
-  // redundant chip sitting underneath it.
+  // These have their own full-screen overlays, so they're excluded here to
+  // avoid a redundant chip sitting underneath.
   const debuffEffects = Object.values(activeDebuffs).filter(
-    (effect) => effect.item.id !== "freeze" && isActive(effect, now),
+    (effect) => !OVERLAY_DEBUFF_IDS.includes(effect.item.id) && isActive(effect, now),
   );
 
   // Nobody can use a debuff in the final minutes, so there's nothing to be safe from.

@@ -8,19 +8,17 @@ export interface EffectiveStoreItem {
 }
 
 // Applies the host's per-room store config (enabled state, price override) on
-// top of a catalog item. Ingredients, tools, and custom items are
-// store-managed; buffs and debuffs always come back unchanged and enabled. Shared by the player Store
+// top of a catalog item. Buffs and debuffs can be
+// turned off but always keep their catalog price. Shared by the player Store
 // and the host's Store tab so the two can't disagree.
 export function getEffectiveStoreItem(
   item: StoreItem,
   config: Record<string, StoreItemConfig>,
 ): EffectiveStoreItem {
-  if (item.category !== "ingredient" && item.category !== "tool" && item.category !== "custom") {
-    return { item, enabled: true };
-  }
   const itemConfig = config[item.id];
+  const isEffect = item.category === "buff" || item.category === "debuff";
   return {
-    item: { ...item, price: itemConfig?.price ?? item.price },
+    item: isEffect ? item : { ...item, price: itemConfig?.price ?? item.price },
     enabled: itemConfig?.enabled !== false,
   };
 }

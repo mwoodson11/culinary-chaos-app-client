@@ -1,7 +1,7 @@
 import { fireEvent, render as rtlRender, screen, waitFor } from "@testing-library/react";
 import type { ReactElement } from "react";
 import { MemoryRouter } from "react-router-dom";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type {
   ActiveEffect,
   GameType,
@@ -41,12 +41,14 @@ const {
   requestPlayerStatusMock,
   requestStoreStateMock,
   clearResumeChallengeMock,
+  confirmHandsWashedMock,
   storeState,
 } = vi.hoisted(() => ({
   requestTimerStateMock: vi.fn(),
   requestPlayerStatusMock: vi.fn(),
   requestStoreStateMock: vi.fn(),
   clearResumeChallengeMock: vi.fn(),
+  confirmHandsWashedMock: vi.fn(),
   storeState: {
     gameid: "1001" as string | null,
     role: "player" as Role | null,
@@ -82,6 +84,7 @@ vi.mock("../store/gameSessionStore", () => ({
         requestPlayerStatus: typeof requestPlayerStatusMock;
         requestStoreState: typeof requestStoreStateMock;
         clearResumeChallenge: typeof clearResumeChallengeMock;
+        confirmHandsWashed: typeof clearResumeChallengeMock;
         purchaseItem: () => void;
         useItem: () => void;
         applyDebuff: () => void;
@@ -94,6 +97,7 @@ vi.mock("../store/gameSessionStore", () => ({
       requestPlayerStatus: requestPlayerStatusMock,
       requestStoreState: requestStoreStateMock,
       clearResumeChallenge: clearResumeChallengeMock,
+      confirmHandsWashed: confirmHandsWashedMock,
       purchaseItem: vi.fn(),
       useItem: vi.fn(),
       applyDebuff: vi.fn(),
@@ -296,5 +300,50 @@ describe("GamePlayView", () => {
     expect(tabButton().closest("[inert]")).toBeNull();
     expect(screen.getByText("Minigames tab")).toBeInTheDocument();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  describe("Dirty Hands", () => {
+    const debuff = (id: string, expiresAt: number | null): ActiveEffect => ({
+      item: { id, name: id, category: "debuff", price: 150 },
+      expiresAt,
+    });
+    const washed = () => screen.queryByRole("button", { name: "I've washed my hands" });
+
+    afterEach(() => {
+      storeState.activeDebuffs = {};
+    });
+
+    it("blocks the game, closes the inventory, and its button confirms", async () => {
+      const { rerender } = render(<GamePlayView />);
+      fireEvent.click(screen.getByRole("button", { name: /^Inventory/ }));
+      storeState.activeDebuffs = { "dirty-hands": debuff("dirty-hands", null) };
+      rerender(<GamePlayView />);
+      expect(await screen.findByRole("dialog", { name: "Dirty hands!" })).toBeInTheDocument();
+      expect(screen.getByText("Go wash your hands with soap and water, then show the host.")).toBeInTheDocument();
+      expect(screen.getByText("Games").closest("[inert]")).not.toBeNull();
+      await waitFor(() => expect(screen.getAllByRole("dialog")).toHaveLength(1));
+
+      const button = washed() as HTMLElement;
+      expect(button.closest("[inert]")).toBeNull();
+      fireEvent.click(button);
+      expect(confirmHandsWashedMock).toHaveBeenCalledTimes(1);
+      storeState.activeDebuffs = {};
+      rerender(<GamePlayView />);
+      expect(washed()).not.toBeInTheDocument();
+      expect(screen.getByText("Games").closest("[inert]")).toBeNull();
+    });
+
+    it("waits for Freeze to end", () => {
+      storeState.activeDebuffs = {
+        "dirty-hands": debuff("dirty-hands", null),
+        freeze: debuff("freeze", Date.now() + 60_000),
+      };
+      const { rerender } = render(<GamePlayView />);
+      expect(screen.getByText("Hands up!")).toBeInTheDocument();
+      expect(washed()).not.toBeInTheDocument();
+      storeState.activeDebuffs = { "dirty-hands": debuff("dirty-hands", null) };
+      rerender(<GamePlayView />);
+      expect(washed()).toBeInTheDocument();
+    });
   });
 });

@@ -605,6 +605,16 @@ describe("gameSessionStore", () => {
     expect(useGameSessionStore.getState().activeDebuffs).toEqual({});
   });
 
+  it("keeps Dirty Hands, which has no end time, and confirms it", () => {
+    useGameSessionStore.setState({ gameid: "1001" });
+    const debuff = { id: "dirty-hands", name: "Dirty Hands", category: "debuff" as const, price: 150 };
+    listeners.get("debuffApplied")?.({ username: "John", debuff, outcome: "applied", expiresAt: null });
+    expect(useGameSessionStore.getState().activeDebuffs).toEqual({ "dirty-hands": { item: debuff, expiresAt: null } });
+
+    useGameSessionStore.getState().confirmHandsWashed();
+    expect(socket.emit).toHaveBeenCalledWith("confirmHandsWashed", { gameid: "1001" });
+  });
+
   it("sets lastGameEvent when the server emits gameEvent", () => {
     listeners.get("gameEvent")?.({ message: "Mark used Freeze Player on John." });
 

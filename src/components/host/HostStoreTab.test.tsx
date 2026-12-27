@@ -44,6 +44,22 @@ describe("HostStoreTab", () => {
     });
   });
 
+  it("turns buffs and debuffs on and off, with prices that can't be edited", () => {
+    resetHostStore({ storeConfig: { "steal-points": { enabled: false } } });
+    render(<HostStoreTab />);
+    expect(screen.getByLabelText("Enable Steal Points")).not.toBeChecked();
+    expect(screen.queryByLabelText("Price for Steal Points")).not.toBeInTheDocument();
+    for (const name of ["Haggler", "Dirty Hands"]) expect(screen.getByLabelText(`Enable ${name}`)).toBeChecked();
+
+    fireEvent.click(screen.getByLabelText("Enable Dirty Hands"));
+    expect(socket.emit).toHaveBeenCalledWith("updateStoreConfig", {
+      gameid: "1001",
+      itemId: "dirty-hands",
+      itemName: "Dirty Hands",
+      enabled: false,
+    });
+  });
+
   it("commits a valid price on blur", () => {
     render(<HostStoreTab />);
     const input = screen.getByLabelText("Price for Rolling Pin");

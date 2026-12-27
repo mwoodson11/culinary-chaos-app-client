@@ -157,6 +157,8 @@ interface GameSessionState extends ChallengeState, ChallengeActions {
   // This game's custom items, from storeUpdate.
   customItems: CustomItemDefinition[];
   applyDebuff: (target: string, debuff: StoreItem) => void;
+  // Ends this player's Dirty Hands.
+  confirmHandsWashed: () => void;
   endGame: () => void;
   adjustTimer: (delta: number) => void;
   pauseTimer: () => void;
@@ -194,9 +196,13 @@ interface GameSessionState extends ChallengeState, ChallengeActions {
 
 const MINIGAME_REJECT_MESSAGES: Record<string, string> = {
   frozen: "You're frozen — hands up! No minigames until it wears off.",
+  dirtyHands: "Wash your hands first! No minigames until you've confirmed it.",
   inactive: "Minigames are closed right now.",
   cooldown: "That minigame is cooling down.",
 };
+
+// Over as soon as they land, so they're never active effects.
+const INSTANT_DEBUFF_IDS = ["steal-points", "steal-item"];
 
 const SEAT_TAKEN_NOTICE = "Your seat was taken over on another device.";
 
@@ -216,6 +222,8 @@ function describeRefusedPurchase(reason: string, name: string): string {
       return EFFECTS_OFF_TEXT;
     case "frozen":
       return "You're frozen. You can't buy anything until it wears off.";
+    case "dirtyHands":
+      return "Wash your hands first. You can't buy anything until you've confirmed it.";
     default:
       return `You couldn't buy ${name}.`;
   }
@@ -618,10 +626,7 @@ export const useGameSessionStore = create<GameSessionState>((set, get) => {
       if (payload.protectedUntil !== undefined) set({ protectedUntil: payload.protectedUntil });
       // 'blocked' means no effect landed on this player — the gameEvent
       // notification covers it, there's no active-effect state to add.
-      // Instant debuffs (steal-points, steal-item) have no expiresAt — they
-      // aren't an ongoing state, so they must not be tracked as "active"
-      // (that would show a permanent "ready" chip that never clears).
-      if (payload.outcome === "blocked" || payload.expiresAt === null) return;
+      if (payload.outcome === "blocked" || INSTANT_DEBUFF_IDS.includes(payload.debuff.id)) return;
       set((state) => ({
         activeDebuffs: {
           ...state.activeDebuffs,
@@ -730,6 +735,9 @@ export const useGameSessionStore = create<GameSessionState>((set, get) => {
     },
     useCustomItem: (itemId) => {
       socket.emit("useCustomItem", { gameid: get().gameid, itemId });
+    },
+    confirmHandsWashed: () => {
+      socket.emit("confirmHandsWashed", { gameid: get().gameid });
     },
     applyDebuff: (target, debuff) => {
       const { gameid } = get();

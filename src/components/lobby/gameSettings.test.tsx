@@ -212,6 +212,26 @@ describe("Game settings dialog — store items", () => {
     expect((lastLobbySync() as { gameSettings: { storeConfig: object } }).gameSettings.storeConfig).not.toHaveProperty("sugar");
   });
 
+  it("turns buffs and debuffs off, without a price to edit, and Reset turns them back on", () => {
+    const { unmount } = render(<GameSettingsDialog open onClose={() => {}} />);
+    openGroup(/^Buffs/);
+    openGroup(/^Debuffs/);
+    expect(screen.queryByLabelText("Freeze Player price")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("switch", { name: "Haggler available" }));
+    fireEvent.click(screen.getByRole("switch", { name: "Dirty Hands available" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save settings" }));
+    const storeConfig = { haggler: { enabled: false }, "dirty-hands": { enabled: false } };
+    expect((lastLobbySync() as { gameSettings: { storeConfig: object } }).gameSettings.storeConfig).toEqual(storeConfig);
+    unmount();
+
+    render(<GameSettingsDialog open onClose={() => {}} />);
+    openGroup(/^Debuffs/);
+    expect(screen.getByRole("switch", { name: "Dirty Hands available" })).not.toBeChecked();
+    fireEvent.click(screen.getByRole("button", { name: "Reset to defaults" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save settings" }));
+    expect((lastLobbySync() as { gameSettings: { storeConfig: object } }).gameSettings.storeConfig).toEqual({});
+  });
+
   it("an invalid price blocks Save", () => {
     render(<GameSettingsDialog open onClose={() => {}} />);
     openGroup(/Tools/);

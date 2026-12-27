@@ -3,13 +3,15 @@ import KitchenIcon from "@mui/icons-material/Kitchen";
 import LocalOfferIcon from "@mui/icons-material/LocalOffer";
 import { Avatar, InputBase, Paper, Stack, Switch, Typography } from "@mui/material";
 import { useState, type ReactElement } from "react";
+import { BUFF_DEFINITIONS, DEBUFF_DEFINITIONS, toStoreItem } from "../../data/buffsDebuffs";
 import { INGREDIENT_PRICE, getToolsForGameType } from "../../data/storeItems";
 import { useGameSessionStore } from "../../store/gameSessionStore";
 import type { StoreItem } from "../../types/game";
 import { getEffectiveStoreItem, isValidStorePrice } from "../../utils/effectiveStoreItem";
 import { getRequiredIngredients } from "../../utils/getRequiredIngredients";
 
-function HostStoreRow({ item, icon }: { item: StoreItem; icon: ReactElement }) {
+// Fixed price: buffs and debuffs can only be turned on or off.
+function HostStoreRow({ item, icon, fixedPrice = false }: { item: StoreItem; icon: ReactElement; fixedPrice?: boolean }) {
   const storeConfig = useGameSessionStore((state) => state.storeConfig);
   const updateStoreConfig = useGameSessionStore((state) => state.updateStoreConfig);
   const effective = getEffectiveStoreItem(item, storeConfig);
@@ -37,26 +39,30 @@ function HostStoreRow({ item, icon }: { item: StoreItem; icon: ReactElement }) {
         {item.name}
       </Typography>
       <Stack direction="row" alignItems="center" spacing={0.5}>
-        <InputBase
-          value={value}
-          onChange={(event) => setDraft(event.target.value.trim())}
-          onBlur={commit}
-          onKeyDown={(event) => event.key === "Enter" && commit()}
-          error={invalid}
-          inputProps={{
-            "aria-label": `Price for ${item.name}`,
-            "aria-invalid": invalid,
-            inputMode: "numeric",
-          }}
-          sx={{
-            width: 64,
-            fontFamily: "monospace",
-            fontWeight: 700,
-            borderBottom: 2,
-            borderColor: invalid ? "error.main" : "transparent",
-            "& input": { textAlign: "right" },
-          }}
-        />
+        {fixedPrice ? (
+          <Typography sx={{ fontFamily: "monospace", fontWeight: 700 }}>{item.price}</Typography>
+        ) : (
+          <InputBase
+            value={value}
+            onChange={(event) => setDraft(event.target.value.trim())}
+            onBlur={commit}
+            onKeyDown={(event) => event.key === "Enter" && commit()}
+            error={invalid}
+            inputProps={{
+              "aria-label": `Price for ${item.name}`,
+              "aria-invalid": invalid,
+              inputMode: "numeric",
+            }}
+            sx={{
+              width: 64,
+              fontFamily: "monospace",
+              fontWeight: 700,
+              borderBottom: 2,
+              borderColor: invalid ? "error.main" : "transparent",
+              "& input": { textAlign: "right" },
+            }}
+          />
+        )}
         <Typography variant="body2" color="text.secondary">
           pts
         </Typography>
@@ -103,7 +109,7 @@ export default function HostStoreTab() {
           Store management
         </Typography>
         <Typography variant="body2" color="text.secondary">
-          Enable items and adjust their point costs.
+          Enable items and adjust their point costs. Buffs and debuffs have fixed prices.
         </Typography>
       </div>
       <Section title="Ingredients">
@@ -127,6 +133,16 @@ export default function HostStoreTab() {
           ))}
         </Section>
       )}
+      {[
+        { title: "Buffs", definitions: BUFF_DEFINITIONS },
+        { title: "Debuffs", definitions: DEBUFF_DEFINITIONS },
+      ].map(({ title, definitions }) => (
+        <Section key={title} title={title}>
+          {definitions.map((definition) => (
+            <HostStoreRow key={definition.id} item={toStoreItem(definition)} icon={<definition.icon />} fixedPrice />
+          ))}
+        </Section>
+      ))}
     </Stack>
   );
 }

@@ -1,5 +1,5 @@
 import { MenuItem, TextField } from "@mui/material";
-import { EFFECTS_OFF_TEXT, HOST_GRANTABLE_BUFFS, HOST_GRANTABLE_DEBUFFS } from "../../data/buffsDebuffs";
+import { CHALLENGE_DEBUFFS, EFFECTS_OFF_TEXT, HOST_GRANTABLE_BUFFS } from "../../data/buffsDebuffs";
 import type { RewardDraft, RewardKind } from "../../utils/rewardDraft";
 
 interface RewardPickerProps {
@@ -22,7 +22,7 @@ export default function RewardPicker({
   pointsOnly = false,
 }: RewardPickerProps) {
   const isBuff = value.kind === "buff";
-  const choices = isBuff ? HOST_GRANTABLE_BUFFS : HOST_GRANTABLE_DEBUFFS;
+  const choices = isBuff ? HOST_GRANTABLE_BUFFS : CHALLENGE_DEBUFFS;
   return (
     <>
       <TextField

@@ -186,6 +186,18 @@ describe("StoreTab", () => {
     }
   });
 
+  it("shows a buff or debuff the host turned off as Unavailable, at its own price", () => {
+    storeState.points = 1000;
+    storeState.storeConfig = { haggler: { enabled: false }, "dirty-hands": { enabled: false, price: 1 } };
+    render(<StoreTab />);
+    switchToTab("Buffs");
+    expect(within(cardOf("Haggler")).getByRole("button", { name: "Unavailable" })).toBeDisabled();
+    expect(within(cardOf("Immunity")).getByRole("button", { name: "Buy" })).toBeEnabled();
+    switchToTab("Debuffs");
+    expect(within(cardOf("Dirty Hands")).getByRole("button", { name: "Unavailable" })).toBeDisabled();
+    expect(cardOf("Dirty Hands").textContent).toContain("150 pts");
+  });
+
   it("says when debuffs open, but still sells them", () => {
     storeState.points = 1000;
     storeState.debuffsOpenIn = 360;
@@ -236,17 +248,6 @@ describe("StoreTab", () => {
     );
   });
 
-  it("does not apply store config to buffs", () => {
-    storeState.points = 300;
-    storeState.storeConfig = { "double-points": { enabled: false, price: 1 } };
-    render(<StoreTab />);
-    switchToTab("Buffs");
-
-    const card = screen.getByText("Double Points").closest(".MuiCard-root") as HTMLElement;
-    expect(card.textContent).toContain("150 pts");
-    expect(card.querySelector("button:disabled")).toBeNull();
-  });
-
   it("shows all 5 buffs with a BUFF chip on the Buffs tab and purchases via purchaseItem", () => {
     storeState.points = 300; // Double Points costs 150, above the default 100
     render(<StoreTab />);
@@ -276,14 +277,14 @@ describe("StoreTab", () => {
     ).toBeInTheDocument();
   });
 
-  it("shows all 6 debuffs with a DEBUFF chip on the Debuffs tab, never Sold Out regardless of stock", () => {
+  it("shows all 7 debuffs with a DEBUFF chip on the Debuffs tab, never Sold Out regardless of stock", () => {
     storeState.storeQuantities = { freeze: 0 };
     render(<StoreTab />);
     switchToTab("Debuffs");
 
     expect(screen.getByText("Freeze Player")).toBeInTheDocument();
     expect(screen.getByText("Viewing Eye")).toBeInTheDocument();
-    expect(screen.getAllByText("DEBUFF").length).toBe(6);
+    expect(screen.getAllByText("DEBUFF").length).toBe(7);
     expect(screen.queryByRole("button", { name: "Sold Out" })).not.toBeInTheDocument();
   });
 

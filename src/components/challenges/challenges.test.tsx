@@ -61,7 +61,13 @@ describe("Host challenges tab", () => {
     render(<HostChallengesTab />);
     choose("Game type", "Quick Maths");
     choose("Reward type", "Debuff (everyone else)");
-    choose("Debuff for everyone else", "Store Closed");
+    fireEvent.mouseDown(screen.getByLabelText("Debuff for everyone else"));
+    expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual([
+      "Freeze Player",
+      "Store Closed",
+      "Solar Flare",
+    ]);
+    fireEvent.click(screen.getByRole("option", { name: "Store Closed" }));
     fireEvent.click(screen.getByRole("button", { name: "Activate challenge" }));
 
     expect(socket.emit).toHaveBeenCalledWith("activateChallenge", {

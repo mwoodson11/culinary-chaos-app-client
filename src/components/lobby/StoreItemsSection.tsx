@@ -35,6 +35,8 @@ interface SectionProps {
   onChange: (draft: StoreDraft) => void;
   ingredients: StoreItem[];
   tools: StoreItem[];
+  buffs: StoreItem[];
+  debuffs: StoreItem[];
 }
 
 function Group({ title, count, children }: { title: string; count: number; children: ReactNode }) {
@@ -53,7 +55,15 @@ function Group({ title, count, children }: { title: string; count: number; child
   );
 }
 
-function BuiltInRow({ item, value, onChange }: { item: StoreItem; value: ItemDraft; onChange: (value: ItemDraft) => void }) {
+interface BuiltInRowProps {
+  item: StoreItem;
+  value: ItemDraft;
+  onChange: (value: ItemDraft) => void;
+  // Buffs and debuffs can only be turned on or off.
+  fixedPrice?: boolean;
+}
+
+function BuiltInRow({ item, value, onChange, fixedPrice = false }: BuiltInRowProps) {
   const invalid = !isValidStorePrice(value.price);
   return (
     <Stack direction="row" alignItems="center" spacing={1}>
@@ -62,17 +72,21 @@ function BuiltInRow({ item, value, onChange }: { item: StoreItem; value: ItemDra
         onChange={(event) => onChange({ ...value, enabled: event.target.checked })}
         slotProps={{ input: { "aria-label": `${item.name} available` } }}
       />
-      <Typography sx={{ flex: 1, minWidth: 0 }} noWrap color={value.enabled ? "text.primary" : "text.disabled"}>
+      <Typography sx={{ flex: 1, minWidth: 0 }} noWrap color={value.enabled ? "text.primary" : "text.secondary"}>
         {item.name}
       </Typography>
-      <TextField
-        size="small"
-        value={value.price}
-        onChange={(event) => onChange({ ...value, price: event.target.value.replace(/[^0-9.-]/g, "") })}
-        error={invalid}
-        slotProps={{ htmlInput: { inputMode: "numeric", "aria-label": `${item.name} price` } }}
-        sx={{ width: 96 }}
-      />
+      {fixedPrice ? (
+        <Typography>{item.price}</Typography>
+      ) : (
+        <TextField
+          size="small"
+          value={value.price}
+          onChange={(event) => onChange({ ...value, price: event.target.value.replace(/[^0-9.-]/g, "") })}
+          error={invalid}
+          slotProps={{ htmlInput: { inputMode: "numeric", "aria-label": `${item.name} price` } }}
+          sx={{ width: 96 }}
+        />
+      )}
       <Typography variant="body2" color="text.secondary">
         pts
       </Typography>
@@ -160,8 +174,8 @@ function CustomItemRow({
 }
 
 // "Store items" in the Game settings dialog (HostLobbyEditRules1/2.png):
-// built-in ingredients and tools (on/off, price) and the host's custom items.
-export default function StoreItemsSection({ draft, onChange, ingredients, tools }: SectionProps) {
+// built-in ingredients and tools (on/off, price), buffs and debuffs (on/off), and the host's custom items.
+export default function StoreItemsSection({ draft, onChange, ingredients, tools, buffs, debuffs }: SectionProps) {
   const setItem = (id: string, value: ItemDraft) => onChange({ ...draft, items: { ...draft.items, [id]: value } });
   const setCustom = (key: number, patch: Partial<CustomItemDraft>) =>
     onChange({ ...draft, custom: draft.custom.map((item) => (item.key === key ? { ...item, ...patch } : item)) });
@@ -191,6 +205,16 @@ export default function StoreItemsSection({ draft, onChange, ingredients, tools 
           <BuiltInRow key={item.id} item={item} value={itemDraftFor(item, draft)} onChange={(value) => setItem(item.id, value)} />
         ))}
       </Group>
+      {[
+        { title: "Buffs", items: buffs },
+        { title: "Debuffs", items: debuffs },
+      ].map(({ title, items }) => (
+        <Group key={title} title={title} count={items.length}>
+          {items.map((item) => (
+            <BuiltInRow key={item.id} item={item} value={itemDraftFor(item, draft)} onChange={(value) => setItem(item.id, value)} fixedPrice />
+          ))}
+        </Group>
+      ))}
       <Group title="Custom Items" count={draft.custom.length}>
         <Typography variant="caption" color="text.secondary">
           In-person items: players buy and use them in the app, and you honor them in the room.

@@ -16,7 +16,7 @@ import {
   Typography,
 } from "@mui/material";
 import { useEffect, useMemo, useState } from "react";
-import { EFFECTS_OFF_MINUTES } from "../../data/buffsDebuffs";
+import { BUFF_DEFINITIONS, DEBUFF_DEFINITIONS, EFFECTS_OFF_MINUTES, toStoreItem } from "../../data/buffsDebuffs";
 import { defaultGameMinutes } from "../../data/gameTime";
 import { INGREDIENT_PRICE, getToolsForGameType } from "../../data/storeItems";
 import { useGameSessionStore } from "../../store/gameSessionStore";
@@ -36,6 +36,9 @@ const DEFAULT_STARTING_POINTS = "100";
 
 const isWhole = (value: string, min: number) => value !== "" && Number.isInteger(Number(value)) && Number(value) >= min;
 
+const BUFFS = BUFF_DEFINITIONS.map(toStoreItem);
+const DEBUFFS = DEBUFF_DEFINITIONS.map(toStoreItem);
+
 interface GameSettingsDialogProps {
   open: boolean;
   onClose: () => void;
@@ -51,8 +54,8 @@ export default function GameSettingsDialog({ open, onClose }: GameSettingsDialog
   const gameType = useGameSessionStore((state) => state.gameType);
   const selectedRecipe = useGameSessionStore((state) => state.selectedRecipe);
 
-  // The built-in items the Store items section offers: the selected recipe's
-  // ingredients and this game type's tools.
+  // What the Store items section offers besides buffs and debuffs: the
+  // selected recipe's ingredients and this game type's tools.
   const ingredients = useMemo<StoreItem[]>(
     () =>
       getRequiredIngredients(selectedRecipe.map((recipe) => recipe.id)).map((ingredient) => ({
@@ -69,7 +72,7 @@ export default function GameSettingsDialog({ open, onClose }: GameSettingsDialog
   const [startingPoints, setStartingPoints] = useState(String(gameSettings.startingPoints));
   const [automation, setAutomation] = useState<AutomationDraft>(() => fromSettings(gameSettings.automatedChallenges));
   const [store, setStore] = useState<StoreDraft>(() =>
-    storeFromSettings(gameSettings.storeConfig, gameSettings.customItems, [...ingredients, ...tools]),
+    storeFromSettings(gameSettings.storeConfig, gameSettings.customItems, [...ingredients, ...tools, ...BUFFS, ...DEBUFFS]),
   );
 
   // The draft starts from the saved settings when the dialog mounts (it's
@@ -92,7 +95,7 @@ export default function GameSettingsDialog({ open, onClose }: GameSettingsDialog
       gameTimeMinutes: Number(gameTime),
       startingPoints: Number(startingPoints),
       automatedChallenges: toSettings(automation),
-      ...storeToSettings(store, [...ingredients, ...tools]),
+      ...storeToSettings(store, [...ingredients, ...tools, ...BUFFS, ...DEBUFFS]),
     };
     updateGameSettings(settings);
     onClose();
@@ -156,7 +159,7 @@ export default function GameSettingsDialog({ open, onClose }: GameSettingsDialog
               />
             </Stack>
           </Stack>
-          <StoreItemsSection draft={store} onChange={setStore} ingredients={ingredients} tools={tools} />
+          <StoreItemsSection draft={store} onChange={setStore} ingredients={ingredients} tools={tools} buffs={BUFFS} debuffs={DEBUFFS} />
           <AutomatedChallengesSection
             draft={automation}
             onChange={setAutomation}

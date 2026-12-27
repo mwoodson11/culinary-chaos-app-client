@@ -20,6 +20,7 @@ import { useNavigate } from "react-router-dom";
 import ActiveEffectsBar from "../components/ActiveEffectsBar";
 import ChallengeTab from "../components/challenges/ChallengeTab";
 import DesignsTab from "../components/DesignsTab";
+import DirtyHandsOverlay from "../components/DirtyHandsOverlay";
 import FreezeOverlay from "../components/FreezeOverlay";
 import HostAwayBanner from "../components/HostAwayBanner";
 import HostDashboard from "../components/host/HostDashboard";
@@ -95,7 +96,8 @@ export default function GamePlayView() {
   const [snackbarOpen, setSnackbarOpen] = useState(false);
   const freeze = useFreeze();
   const timeUp = useGameSessionStore((state) => state.timeUp);
-  const blocked = freeze !== null || timeUp;
+  const hasDirtyHands = useGameSessionStore((state) => "dirty-hands" in state.activeDebuffs);
+  const blocked = freeze !== null || hasDirtyHands || timeUp;
 
   // Stays closed when the overlay goes away.
   useEffect(() => {
@@ -121,6 +123,7 @@ export default function GamePlayView() {
   return (
     <Stack sx={{ minHeight: "100vh" }}>
       {freeze && <FreezeOverlay freeze={freeze} />}
+      {hasDirtyHands && !freeze && <DirtyHandsOverlay />}
       <TimeUpOverlay />
       <InventoryModal open={inventoryOpen && !blocked} onClose={() => setInventoryOpen(false)} />
       {/* Keyed so a new message gets its full time on screen. */}

@@ -1,4 +1,4 @@
-import { HOST_GRANTABLE_BUFFS, HOST_GRANTABLE_DEBUFFS } from "../data/buffsDebuffs";
+import { CHALLENGE_DEBUFFS, HOST_GRANTABLE_BUFFS } from "../data/buffsDebuffs";
 import type { ChallengeReward } from "../types/game";
 
 export type RewardKind = "points" | "buff" | "debuff";
@@ -17,7 +17,7 @@ export function initialRewardDraft(defaultPoints: number): RewardDraft {
     kind: "points",
     points: String(defaultPoints),
     buffId: HOST_GRANTABLE_BUFFS[0].id,
-    debuffId: HOST_GRANTABLE_DEBUFFS[0].id,
+    debuffId: CHALLENGE_DEBUFFS[0].id,
   };
 }
 
