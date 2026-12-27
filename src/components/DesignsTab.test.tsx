@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { RecipeOption } from "../types/game";
+import type { ActiveEffect, RecipeOption } from "../types/game";
 
 const { purchaseDesignMock, storeState } = vi.hoisted(() => ({
   purchaseDesignMock: vi.fn(),
@@ -10,6 +10,7 @@ const { purchaseDesignMock, storeState } = vi.hoisted(() => ({
       { id: "star", name: "Star" },
     ] as RecipeOption[],
     points: 100,
+    activeBuffs: {} as Record<string, ActiveEffect>,
     unlocks: { ingredients: [] as string[], designs: [] as string[], icing: false },
   },
 }));
@@ -32,6 +33,7 @@ describe("DesignsTab", () => {
       { id: "star", name: "Star" },
     ];
     storeState.points = 100;
+    storeState.activeBuffs = {};
     storeState.unlocks = { ingredients: [], designs: [], icing: false };
   });
 
@@ -75,5 +77,15 @@ describe("DesignsTab", () => {
     screen
       .getAllByRole("button", { name: "Unlock (100)" })
       .forEach((button) => expect(button).toBeDisabled());
+  });
+
+  it("unlocks at the discounted price with Haggler", () => {
+    storeState.activeBuffs = { haggler: { item: { id: "haggler", name: "Haggler", category: "buff", price: 100 }, expiresAt: Date.now() + 5000 } };
+    storeState.points = 75;
+    render(<DesignsTab />);
+
+    const [first] = screen.getAllByRole("button", { name: "Unlock (75 full price 100)" });
+    fireEvent.click(first);
+    expect(purchaseDesignMock).toHaveBeenCalledWith("snowman");
   });
 });

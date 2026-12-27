@@ -1,4 +1,4 @@
-import { Backdrop, CircularProgress, Snackbar, Stack, Typography } from "@mui/material";
+import { Alert, Backdrop, Box, CircularProgress, Snackbar, Stack, Typography } from "@mui/material";
 import { useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { socket } from "../socket";
@@ -12,6 +12,7 @@ export default function SessionRestore() {
   const navigate = useNavigate();
   const restoring = useGameSessionStore((state) => state.restoring);
   const restoreRoute = useGameSessionStore((state) => state.restoreRoute);
+  const connectionLost = useGameSessionStore((state) => state.connectionLost);
   const notice = useGameSessionStore((state) => state.notice);
   const rejoinStoredSession = useGameSessionStore((state) => state.rejoinStoredSession);
   const clearRestoreRoute = useGameSessionStore((state) => state.clearRestoreRoute);
@@ -38,6 +39,14 @@ export default function SessionRestore() {
 
   return (
     <>
+      {/* In the page flow, so the screen below stays readable and in reach. */}
+      <Box role="status" sx={{ position: "sticky", top: 0, zIndex: (theme) => theme.zIndex.modal + 3 }}>
+        {connectionLost && (
+          <Alert severity="error" variant="filled" role={undefined} sx={{ borderRadius: 0 }}>
+            You're offline. Reconnecting… Taps won't count until you're back.
+          </Alert>
+        )}
+      </Box>
       {restoring && (
         <Backdrop open sx={{ zIndex: (theme) => theme.zIndex.modal + 3, color: "common.white" }}>
           <Stack spacing={2} alignItems="center">

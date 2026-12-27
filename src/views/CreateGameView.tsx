@@ -63,7 +63,7 @@ export default function CreateGameView() {
       </Typography>
 
       <Box sx={{ width: "100%", maxWidth: 480 }}>
-        <List sx={{ width: "100%" }}>
+        <List component="div" sx={{ width: "100%" }}>
           {GAME_TYPE_OPTIONS.map((option) => {
             const selected = option.value === gameType;
             return (
@@ -115,7 +115,7 @@ export default function CreateGameView() {
               "Other players will need to connect using the game code",
               "You are responsible for managing the game session",
             ].map((item) => (
-              <Typography key={item} variant="body2" sx={{ py: 0.5 }}>
+              <Typography key={item} component="li" variant="body2" sx={{ py: 0.5 }}>
                 ✓ {item}
               </Typography>
             ))}

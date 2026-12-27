@@ -185,4 +185,16 @@ describe("JoinGameView", () => {
 
     expect(screen.queryByRole("button", { name: "Take over as Host" })).not.toBeInTheDocument();
   });
+
+  it("keeps Take over as Host after a refused name, but not after another error", () => {
+    renderJoin();
+    enterCode("1234");
+    fromServer("disconnectedPlayersList", { gameid: "1234", started: false, players: [], hostAvailable: true });
+    fromServer("error", { message: "That name is reserved.", code: "name" });
+    expect(screen.getByText("That name is reserved.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Take over as Host" })).toBeInTheDocument();
+
+    fromServer("error", { message: "Game 1234 not found" });
+    expect(screen.queryByRole("button", { name: "Take over as Host" })).not.toBeInTheDocument();
+  });
 });

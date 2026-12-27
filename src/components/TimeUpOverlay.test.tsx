@@ -20,7 +20,7 @@ describe("TimeUpOverlay", () => {
     useGameSessionStore.setState({ timeUp: true });
     render(<TimeUpOverlay />);
 
-    expect(screen.getByRole("alertdialog", { name: "Time's up" })).toBeInTheDocument();
+    expect(screen.getByRole("alertdialog", { name: "Time's up" })).toHaveFocus();
     expect(screen.getByText("Waiting for the host…")).toBeInTheDocument();
 
     act(() => useGameSessionStore.setState({ timeUp: false }));

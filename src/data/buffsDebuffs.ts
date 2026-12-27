@@ -138,6 +138,9 @@ export function getBuffDebuffDefinition(id: string): BuffDebuffDefinition | unde
 
 // Mirrors the server's HOST_GRANTABLE_BUFFS/DEBUFFS: no Debuff Cleanse (the
 // host removes debuffs directly), and only debuffs with a timed state.
+// Mirrors HAGGLER_DISCOUNT in the server's buffCatalog.ts.
+export const HAGGLER_DISCOUNT = 0.25;
+
 const HOST_GRANTABLE_BUFF_IDS = ["double-points", "immunity", "debuff-reflect", "haggler"];
 const HOST_GRANTABLE_DEBUFF_IDS = ["freeze", "store-closed", "solar-flare"];
 

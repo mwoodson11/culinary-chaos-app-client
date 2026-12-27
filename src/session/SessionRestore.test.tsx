@@ -3,13 +3,13 @@ import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const { navigateMock, socketMock, socketHandlers } = vi.hoisted(() => {
-  const socketHandlers = new Map<string, Set<() => void>>();
+  const socketHandlers = new Map<string, Set<(payload?: unknown) => void>>();
   return {
     navigateMock: vi.fn(),
     socketHandlers,
     socketMock: {
       connected: true,
-      on: vi.fn((event: string, handler: () => void) => {
+      on: vi.fn((event: string, handler: (payload?: unknown) => void) => {
         if (!socketHandlers.has(event)) socketHandlers.set(event, new Set());
         socketHandlers.get(event)!.add(handler);
       }),
@@ -40,13 +40,14 @@ function renderRestore() {
   );
 }
 
-function fireSocket(event: string) {
-  act(() => socketHandlers.get(event)?.forEach((handler) => handler()));
+function fireSocket(event: string, payload?: unknown) {
+  act(() => socketHandlers.get(event)?.forEach((handler) => handler(payload)));
 }
 
 describe("SessionRestore", () => {
   beforeEach(() => {
     window.sessionStorage.clear();
+    useGameSessionStore.getState().leaveGame();
     useGameSessionStore.setState({ restoring: false, restoreRoute: null, notice: null });
     socketMock.connected = true;
     vi.clearAllMocks();
@@ -102,5 +103,82 @@ describe("SessionRestore", () => {
     act(() => useGameSessionStore.setState({ notice: "Your seat was taken over on another device." }));
 
     expect(screen.getByText("Your seat was taken over on another device.")).toBeInTheDocument();
+  });
+
+  describe("offline banner", () => {
+    const OFFLINE = /You're offline\. Reconnecting… Taps won't count until you're back\./;
+
+    it.each([["player"], ["host"]] as const)("shows a %s the banner until they're back in their seat", (role) => {
+      writeStoredSession({ gameid: "1234", token: "tok", role });
+      renderRestore();
+      expect(screen.queryByText(OFFLINE)).not.toBeInTheDocument();
+
+      fireSocket("disconnect");
+      expect(screen.getByRole("status")).toHaveTextContent(OFFLINE);
+      fireSocket("connect");
+      expect(screen.getByText(OFFLINE)).toBeInTheDocument();
+
+      fireSocket("rejoinSuccess", {
+        gameid: "1234",
+        gameType: "baking",
+        role,
+        username: role === "player" ? "Mark" : null,
+        phase: "playing",
+        gameStarted: true,
+        gameEnded: false,
+        players: ["Mark"],
+        recipe: [],
+        recipeCount: 0,
+        gameSettings: { gameTimeMinutes: 15, startingPoints: 100 },
+        timer: { timeRemaining: 400, isRunning: true, timeUp: false },
+        playerPoints: {},
+        storeQuantities: {},
+        storeConfig: {},
+        results: null,
+        hostConnected: true,
+        self: null,
+      });
+      expect(screen.queryByText(OFFLINE)).not.toBeInTheDocument();
+    });
+
+    it("shows it on a reload while the server is down", () => {
+      socketMock.connected = false;
+      writeStoredSession({ gameid: "1234", token: "tok", role: "player" });
+      renderRestore();
+      fireSocket("connect_error");
+      expect(screen.getByText(OFFLINE)).toBeInTheDocument();
+    });
+
+    it("doesn't show it to someone who isn't in a game", () => {
+      renderRestore();
+      fireSocket("disconnect");
+      fireSocket("connect_error");
+      expect(screen.queryByText(OFFLINE)).not.toBeInTheDocument();
+    });
+
+    it.each([
+      ["gameGone", "That game is no longer available."],
+      ["seatTaken", "Your seat was taken over on another device."],
+    ])("replaces it with the reason when the rejoin fails: %s", (reason, message) => {
+      writeStoredSession({ gameid: "1234", token: "tok", role: "player" });
+      renderRestore();
+      fireSocket("disconnect");
+      fireSocket("rejoinFailed", { gameid: "1234", reason });
+      expect(screen.queryByText(OFFLINE)).not.toBeInTheDocument();
+      expect(screen.getByText(message)).toBeInTheDocument();
+      expect(navigateMock).toHaveBeenCalledWith("/", { replace: true });
+    });
+  });
+
+  it.each([
+    ["soldOut", "Rolling Pin", "Rolling Pin is sold out."],
+    ["unavailable", "Rolling Pin", "Rolling Pin isn't available right now."],
+    ["notEnoughPoints", "that design", "You don't have enough points for that design."],
+    ["storeClosed", "Rolling Pin", "The store is closed for you right now."],
+    ["frozen", "Rolling Pin", "You're frozen. You can't buy anything until it wears off."],
+  ])("explains a refused purchase: %s", (reason, name, message) => {
+    renderRestore();
+    fireSocket("purchaseRejected", { reason, name });
+    expect(screen.getByText(message)).toBeInTheDocument();
   });
 });

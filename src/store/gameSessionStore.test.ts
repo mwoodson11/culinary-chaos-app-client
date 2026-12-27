@@ -14,6 +14,7 @@ vi.mock("../socket", () => ({
 }));
 
 import { socket } from "../socket";
+import { DESIGN_PRICE, ICING_PRICE } from "../data/designSteps";
 import { useGameSessionStore } from "./gameSessionStore";
 
 const DEFAULT_GAME_SETTINGS = { gameTimeMinutes: 20, startingPoints: 100 };
@@ -342,6 +343,29 @@ describe("gameSessionStore", () => {
     useGameSessionStore.getState().purchaseItem(item);
 
     expect(socket.emit).not.toHaveBeenCalledWith("purchaseItem", expect.anything());
+  });
+
+  it("sends purchases the player can only afford with Haggler, until it runs out", () => {
+    const haggler = { id: "haggler", name: "Haggler", category: "buff" as const, price: 100 };
+    const cleanse = { id: "debuff-cleanse", name: "Debuff Cleanse", category: "buff" as const, price: 80 };
+    const buyAll = () => {
+      const { purchaseItem, purchaseIcing, purchaseDesign } = useGameSessionStore.getState();
+      useGameSessionStore.setState({ points: 60 });
+      purchaseItem(cleanse);
+      useGameSessionStore.setState({ points: ICING_PRICE * 0.75 });
+      purchaseIcing();
+      useGameSessionStore.setState({ points: DESIGN_PRICE * 0.75 });
+      purchaseDesign("snowman");
+    };
+    const sent = () => vi.mocked(socket.emit).mock.calls.map(([event]) => event);
+
+    useGameSessionStore.setState({ activeBuffs: { haggler: { item: haggler, expiresAt: Date.now() - 1 } } });
+    buyAll();
+    expect(sent()).toEqual([]);
+
+    useGameSessionStore.setState({ activeBuffs: { haggler: { item: haggler, expiresAt: Date.now() + 5000 } } });
+    buyAll();
+    expect(sent()).toEqual(["purchaseItem", "purchaseIcing", "purchaseDesign"]);
   });
 
   it("purchaseItem does not emit when the item is out of stock", () => {

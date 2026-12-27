@@ -18,12 +18,14 @@ import {
 import { useEffect, useState, type ComponentType, type ReactElement } from "react";
 import { BUFF_DEFINITIONS, DEBUFF_DEFINITIONS, toStoreItem } from "../data/buffsDebuffs";
 import { INGREDIENT_PRICE, getDefaultStock, getToolsForGameType } from "../data/storeItems";
+import { useHagglerPrice } from "../hooks/useHagglerPrice";
 import { useNow } from "../hooks/useNow";
 import { useGameSessionStore } from "../store/gameSessionStore";
 import type { StoreItem, StoreItemCategory } from "../types/game";
 import { getEffectiveStoreItem } from "../utils/effectiveStoreItem";
 import { formatRemaining } from "../utils/formatDuration";
 import { getRequiredIngredients } from "../utils/getRequiredIngredients";
+import Price from "./Price";
 
 const CATEGORY_TABS: { value: StoreItemCategory; label: string }[] = [
   { value: "ingredient", label: "Ingredients" },
@@ -71,10 +73,11 @@ function StoreListCard({ entry, stock, enabled }: StoreListCardProps) {
     state.unlocks.ingredients.includes(item.id),
   );
   const purchaseItem = useGameSessionStore((state) => state.purchaseItem);
+  const price = useHagglerPrice()(item.price);
 
   const outOfStock = stock <= 0;
   const alreadyCollected = item.category === "ingredient" && collected;
-  const disabled = !enabled || outOfStock || points < item.price || alreadyCollected;
+  const disabled = !enabled || outOfStock || points < price || alreadyCollected;
   const accent = categoryAccent(item.category);
 
   return (
@@ -119,7 +122,7 @@ function StoreListCard({ entry, stock, enabled }: StoreListCardProps) {
           )}
           <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mt: 1.5 }}>
             <Typography variant="body2" fontWeight={700}>
-              {item.price} pts
+              <Price full={item.price} price={price} /> pts
             </Typography>
             <Button
               size="small"

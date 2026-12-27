@@ -63,4 +63,20 @@ describe("ViewingEyeStatus", () => {
     });
     expect(screen.getByText(/Watching Mark: 90 pts · 1 item$/)).toBeInTheDocument();
   });
+
+  it("closes the watcher's panel, or moves it to another target, when the effect is removed", () => {
+    const watched = (username: string) => ({
+      username,
+      points: 90,
+      inventory: [],
+      unlocks: { ingredients: [], designs: [], icing: false },
+      expiresAt: Date.now() + 60_000,
+    });
+    render(<ViewingEyeStatus />);
+    fromServer("viewingEyePlayerInfo", watched("Mark"));
+    fromServer("viewingEyeUpdate", { viewingEye: watched("Sam") });
+    expect(screen.getByText(/Watching Sam/)).toBeInTheDocument();
+    fromServer("viewingEyeUpdate", { viewingEye: null });
+    expect(screen.queryByText(/Watching/)).not.toBeInTheDocument();
+  });
 });

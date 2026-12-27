@@ -3,8 +3,10 @@ import LockIcon from "@mui/icons-material/Lock";
 import { Box, Button, Card, Typography } from "@mui/material";
 import { DESIGN_PRICE } from "../data/designSteps";
 import { getRecipeImage } from "../data/recipes";
+import { useHagglerPrice } from "../hooks/useHagglerPrice";
 import { useGameSessionStore } from "../store/gameSessionStore";
 import type { RecipeOption } from "../types/game";
+import Price from "./Price";
 
 function DesignCard({ recipe, index }: { recipe: RecipeOption; index: number }) {
   const points = useGameSessionStore((state) => state.points);
@@ -12,6 +14,7 @@ function DesignCard({ recipe, index }: { recipe: RecipeOption; index: number }) 
     state.unlocks.designs.includes(recipe.id),
   );
   const purchaseDesign = useGameSessionStore((state) => state.purchaseDesign);
+  const price = useHagglerPrice()(DESIGN_PRICE);
 
   return (
     <Card variant="outlined">
@@ -52,11 +55,11 @@ function DesignCard({ recipe, index }: { recipe: RecipeOption; index: number }) 
             variant="contained"
             size="small"
             fullWidth
-            disabled={points < DESIGN_PRICE}
+            disabled={points < price}
             onClick={() => purchaseDesign(recipe.id)}
             sx={{ mt: 1 }}
           >
-            Unlock ({DESIGN_PRICE})
+            Unlock (<Price full={DESIGN_PRICE} price={price} />)
           </Button>
         )}
       </Box>
@@ -66,6 +69,7 @@ function DesignCard({ recipe, index }: { recipe: RecipeOption; index: number }) 
 
 export default function DesignsTab() {
   const selectedRecipe = useGameSessionStore((state) => state.selectedRecipe);
+  const price = useHagglerPrice()(DESIGN_PRICE);
 
   return (
     <Box sx={{ textAlign: "left" }}>
@@ -73,7 +77,8 @@ export default function DesignsTab() {
         Cookie designs
       </Typography>
       <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-        Unlock designs to view decorating examples. Each costs {DESIGN_PRICE} points.
+        Unlock designs to view decorating examples. Each costs{" "}
+        <Price full={DESIGN_PRICE} price={price} /> points.
       </Typography>
 
       <Box

@@ -23,6 +23,7 @@ import {
 import type { ReactElement } from "react";
 import { DESIGN_GAME_STEPS, ICING_PRICE, ICING_TYPES } from "../data/designSteps";
 import { getRecipeImage } from "../data/recipes";
+import { useHagglerPrice } from "../hooks/useHagglerPrice";
 import { useNow } from "../hooks/useNow";
 import { useGameSessionStore } from "../store/gameSessionStore";
 import type { GameType } from "../types/game";
@@ -30,6 +31,7 @@ import { formatRecipeNames } from "../utils/formatRecipeNames";
 import { formatRemaining } from "../utils/formatDuration";
 import { getGameTypeName } from "../utils/getGameTypeName";
 import { getRequiredIngredients } from "../utils/getRequiredIngredients";
+import Price from "./Price";
 
 const GAME_TYPE_ICON: Record<GameType, ReactElement> = {
   baking: <CookieIcon sx={{ fontSize: 56 }} color="primary" />,
@@ -48,6 +50,7 @@ export default function RecipeTab() {
   const purchaseIcing = useGameSessionStore((state) => state.purchaseIcing);
   const solarFlare = useGameSessionStore((state) => state.activeDebuffs["solar-flare"]);
   const now = useNow();
+  const icingPrice = useHagglerPrice()(ICING_PRICE);
 
   // Design Game shapes stay a mystery on this tab too — only the game mode
   // name shows here; the specific design is revealed in the Designs tab
@@ -133,6 +136,7 @@ export default function RecipeTab() {
           </Stack>
           <LinearProgress
             variant="determinate"
+            aria-label="Ingredients collected"
             value={(collectedCount / totalCount) * 100}
             color={isComplete ? "success" : "primary"}
           />
@@ -234,10 +238,10 @@ export default function RecipeTab() {
                 </Typography>
                 <Button
                   variant="contained"
-                  disabled={points < ICING_PRICE}
+                  disabled={points < icingPrice}
                   onClick={purchaseIcing}
                 >
-                  Unlock icing ({ICING_PRICE} pts)
+                  Unlock icing (<Price full={ICING_PRICE} price={icingPrice} /> pts)
                 </Button>
               </Stack>
             )}

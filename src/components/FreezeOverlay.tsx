@@ -1,16 +1,9 @@
 import AcUnitIcon from "@mui/icons-material/AcUnit";
 import { Box, Chip, Stack, Typography, alpha } from "@mui/material";
-import { useNow } from "../hooks/useNow";
-import { useGameSessionStore } from "../store/gameSessionStore";
+import type { Freeze } from "../hooks/useFreeze";
 import { formatRemaining } from "../utils/formatDuration";
 
-export default function FreezeOverlay() {
-  const freeze = useGameSessionStore((state) => state.activeDebuffs.freeze);
-  const now = useNow();
-
-  const isActive = freeze && (freeze.expiresAt === null || freeze.expiresAt > now);
-  if (!isActive) return null;
-
+export default function FreezeOverlay({ freeze: { effect: freeze, now } }: { freeze: Freeze }) {
   return (
     <Box
       sx={{
@@ -29,7 +22,7 @@ export default function FreezeOverlay() {
         <Typography variant="h6" fontWeight={700} color="info.dark">
           Hands up!
         </Typography>
-        <Typography variant="body2" color="info.dark">
+        <Typography variant="body2" color="text.primary">
           {freeze.sender
             ? `${freeze.sender} used Freeze Player on you. Keep your hands up!`
             : "Keep your hands up!"}

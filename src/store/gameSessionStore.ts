@@ -41,6 +41,7 @@ import type {
   TriviaFeedback,
   ViewingEyeInfo,
 } from "../types/game";
+import { hagglerPrice } from "../utils/hagglerPrice";
 
 const DEFAULT_GAME_SETTINGS: GameSettings = {
   gameTimeMinutes: 20,
@@ -105,6 +106,8 @@ interface GameSessionState extends ChallengeState, ChallengeActions {
   hostConnected: boolean;
   // True while a stored session's rejoinGame is awaiting an answer.
   restoring: boolean;
+  // This tab's seat has no connection; cleared once it's back in the seat.
+  connectionLost: boolean;
   // Where SessionRestore should navigate after a successful rejoin.
   restoreRoute: string | null;
   // One-off message for the user (e.g. their seat was taken over).
@@ -187,6 +190,25 @@ const MINIGAME_REJECT_MESSAGES: Record<string, string> = {
   cooldown: "That minigame is cooling down.",
 };
 
+const SEAT_TAKEN_NOTICE = "Your seat was taken over on another device.";
+
+function describeRefusedPurchase(reason: string, name: string): string {
+  switch (reason) {
+    case "soldOut":
+      return `${name} is sold out.`;
+    case "unavailable":
+      return `${name} isn't available right now.`;
+    case "notEnoughPoints":
+      return `You don't have enough points for ${name}.`;
+    case "storeClosed":
+      return "The store is closed for you right now.";
+    case "frozen":
+      return "You're frozen. You can't buy anything until it wears off.";
+    default:
+      return `You couldn't buy ${name}.`;
+  }
+}
+
 const DEFAULT_SESSION_RESET = {
   gameid: null,
   gameType: null,
@@ -204,6 +226,7 @@ const DEFAULT_SESSION_RESET = {
   gameResults: null,
   hostConnected: true,
   restoring: false,
+  connectionLost: false,
   restoreRoute: null as string | null,
   minigameConfig: null as MinigameConfig | null,
   minigameReadyAt: {},
@@ -230,6 +253,9 @@ const DEFAULT_SESSION_RESET = {
 };
 
 export const useGameSessionStore = create<GameSessionState>((set, get) => {
+  const canAfford = (price: number) =>
+    get().points >= hagglerPrice(price, get().activeBuffs.haggler, Date.now());
+
   socket.on("roomUpdate", (payload: RoomUpdatePayload) => {
     set({
       gameid: payload.gameid,
@@ -424,13 +450,34 @@ export const useGameSessionStore = create<GameSessionState>((set, get) => {
       viewingEyeInfo: snapshot.viewingEye ?? null,
       ...restoreChallenge(snapshot),
       restoring: false,
+      connectionLost: false,
       restoreRoute: target.route,
     });
   });
 
-  socket.on("rejoinFailed", () => {
+  socket.on("rejoinFailed", (payload?: { reason?: "gameGone" | "seatTaken" }) => {
     clearStoredSession();
-    set({ ...DEFAULT_SESSION_RESET, restoreRoute: "/" });
+    set({
+      ...DEFAULT_SESSION_RESET,
+      restoreRoute: "/",
+      notice:
+        payload?.reason === "seatTaken" ? SEAT_TAKEN_NOTICE : "That game is no longer available.",
+    });
+  });
+
+  const onConnectionLost = () => {
+    if (get().gameid !== null || readStoredSession() !== null) set({ connectionLost: true });
+  };
+  socket.on("disconnect", onConnectionLost);
+  // A reload while the server can't be reached never connects at all.
+  socket.on("connect_error", onConnectionLost);
+
+  socket.on("purchaseRejected", (payload: { reason: string; name: string }) => {
+    set({ notice: describeRefusedPurchase(payload.reason, payload.name) });
+  });
+
+  socket.on("viewingEyeUpdate", (payload: { viewingEye: ViewingEyeInfo | null }) => {
+    set({ viewingEyeInfo: payload.viewingEye });
   });
 
   socket.on("seatTakenOver", () => {
@@ -438,7 +485,7 @@ export const useGameSessionStore = create<GameSessionState>((set, get) => {
     set({
       ...DEFAULT_SESSION_RESET,
       restoreRoute: "/",
-      notice: "Your seat was taken over on another device.",
+      notice: SEAT_TAKEN_NOTICE,
     });
   });
 
@@ -451,8 +498,12 @@ export const useGameSessionStore = create<GameSessionState>((set, get) => {
     socket.emit("getDisconnectedPlayers", { gameid: payload.gameid });
   });
 
-  socket.on("error", (payload: { message?: string }) => {
-    set({ joinError: payload?.message ?? "Something went wrong.", seatList: null });
+  socket.on("error", (payload: { message?: string; code?: string }) => {
+    set((state) => ({
+      joinError: payload?.message ?? "Something went wrong.",
+      // A refused name says nothing about the game's open seats.
+      seatList: payload?.code === "name" ? state.seatList : null,
+    }));
   });
 
   socket.on("hostConnectionChanged", (payload: { connected: boolean }) => {
@@ -629,20 +680,20 @@ export const useGameSessionStore = create<GameSessionState>((set, get) => {
       socket.emit("requestStoreState", { gameid: get().gameid });
     },
     purchaseItem: (item) => {
-      const { gameid, username, points, storeQuantities, storeConfig } = get();
+      const { gameid, username, storeQuantities, storeConfig } = get();
       const stock = storeQuantities[item.id] ?? DEFAULT_STOCK;
-      if (points < item.price || stock <= 0) return;
+      if (!canAfford(item.price) || stock <= 0) return;
       if (storeConfig[item.id]?.enabled === false) return;
       socket.emit("purchaseItem", { gameid, username, item });
     },
     purchaseIcing: () => {
-      const { gameid, username, points, unlocks } = get();
-      if (points < ICING_PRICE || unlocks.icing) return;
+      const { gameid, username, unlocks } = get();
+      if (!canAfford(ICING_PRICE) || unlocks.icing) return;
       socket.emit("purchaseIcing", { gameid, username });
     },
     purchaseDesign: (designId) => {
-      const { gameid, username, points, unlocks } = get();
-      if (points < DESIGN_PRICE || unlocks.designs.includes(designId)) return;
+      const { gameid, username, unlocks } = get();
+      if (!canAfford(DESIGN_PRICE) || unlocks.designs.includes(designId)) return;
       socket.emit("purchaseDesign", { gameid, username, designId });
     },
     useItem: (item) => {

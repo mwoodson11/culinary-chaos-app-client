@@ -1,4 +1,4 @@
-import { fireEvent, render as rtlRender, screen } from "@testing-library/react";
+import { fireEvent, render as rtlRender, screen, waitFor } from "@testing-library/react";
 import type { ReactElement } from "react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -32,7 +32,8 @@ vi.mock("../components/challenges/ChallengeTab", () => ({
 }));
 
 function render(ui: ReactElement) {
-  return rtlRender(<MemoryRouter>{ui}</MemoryRouter>);
+  // As a wrapper, so a rerender keeps the view mounted.
+  return rtlRender(ui, { wrapper: MemoryRouter });
 }
 
 const {
@@ -160,12 +161,12 @@ describe("GamePlayView", () => {
     fireEvent.click(screen.getByRole("button", { name: "Store" }));
 
     storeState.timeUp = true;
-    rerender(<MemoryRouter><GamePlayView /></MemoryRouter>);
+    rerender(<GamePlayView />);
     expect(screen.getByText("Waiting for the host…")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Store" })).toBeInTheDocument();
 
     storeState.timeUp = false;
-    rerender(<MemoryRouter><GamePlayView /></MemoryRouter>);
+    rerender(<GamePlayView />);
     expect(screen.queryByText("Waiting for the host…")).not.toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Store" })).toBeInTheDocument();
   });
@@ -176,7 +177,7 @@ describe("GamePlayView", () => {
     expect(requestTimerStateMock).not.toHaveBeenCalled();
 
     storeState.gameid = "1001";
-    rerender(<MemoryRouter><GamePlayView /></MemoryRouter>);
+    rerender(<GamePlayView />);
     expect(requestTimerStateMock).toHaveBeenCalled();
     expect(requestPlayerStatusMock).toHaveBeenCalled();
   });
@@ -257,5 +258,43 @@ describe("GamePlayView", () => {
     render(<GamePlayView />);
 
     expect(navigateMock).not.toHaveBeenCalled();
+  });
+
+  it("names the inventory button with how many items are held", () => {
+    const whisk: StoreItem = { id: "whisk", name: "Whisk", category: "tool", price: 15 };
+    const { unmount } = render(<GamePlayView />);
+    expect(screen.getByRole("button", { name: "Inventory, 0 items" })).toBeInTheDocument();
+    unmount();
+    storeState.inventory = [whisk];
+    render(<GamePlayView />);
+    expect(screen.getByRole("button", { name: "Inventory, 1 item" })).toBeInTheDocument();
+  });
+
+  it.each([
+    ["Freeze", "Hands up!", () => {
+      const item: StoreItem = { id: "freeze", name: "Freeze Player", category: "debuff", price: 150 };
+      storeState.activeDebuffs = { freeze: { item, expiresAt: Date.now() + 60_000 } };
+    }, () => { storeState.activeDebuffs = {}; }],
+    ["Time's up", "Time's up!", () => { storeState.timeUp = true; }, () => { storeState.timeUp = false; }],
+  ])("%s blocks what's behind it, closes the inventory, and gives the same tab back", async (_name, heading, start, end) => {
+    const tabButton = () => screen.getByText("Games").closest("button") as HTMLElement;
+    const { rerender } = render(<GamePlayView />);
+    fireEvent.click(tabButton());
+    fireEvent.click(screen.getByRole("button", { name: /^Inventory/ }));
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(tabButton().closest("[inert]")).toBeNull();
+
+    start();
+    rerender(<GamePlayView />);
+    expect(tabButton().closest("[inert]")).not.toBeNull();
+    expect(screen.getByText(heading).closest("[inert]")).toBeNull();
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+
+    end();
+    rerender(<GamePlayView />);
+    expect(screen.queryByText(heading)).not.toBeInTheDocument();
+    expect(tabButton().closest("[inert]")).toBeNull();
+    expect(screen.getByText("Minigames tab")).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 });

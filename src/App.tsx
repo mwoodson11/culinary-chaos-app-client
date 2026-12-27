@@ -13,6 +13,8 @@ import LobbyView from "./views/LobbyView";
 const theme = createTheme({
   palette: {
     primary: { main: "#4f63d8" },
+    // Dark enough for white text on it; `dark` is text on a `light` background.
+    warning: { light: "#ffb74d", main: "#b84a00", dark: "#8a3500", contrastText: "#fff" },
   },
   shape: { borderRadius: 12 },
 });

@@ -29,6 +29,7 @@ import RecipeTab from "../components/RecipeTab";
 import StoreTab from "../components/StoreTab";
 import TimeUpOverlay from "../components/TimeUpOverlay";
 import ViewingEyeStatus from "../components/ViewingEyeStatus";
+import { useFreeze } from "../hooks/useFreeze";
 import { useGameSessionStore } from "../store/gameSessionStore";
 import { formatClock } from "../utils/formatClock";
 
@@ -92,6 +93,14 @@ export default function GamePlayView() {
   const [activeTab, setActiveTab] = useState<TabValue>("recipe");
   const [inventoryOpen, setInventoryOpen] = useState(false);
   const [snackbarOpen, setSnackbarOpen] = useState(false);
+  const freeze = useFreeze();
+  const timeUp = useGameSessionStore((state) => state.timeUp);
+  const blocked = freeze !== null || timeUp;
+
+  // Stays closed when the overlay goes away.
+  useEffect(() => {
+    if (blocked) setInventoryOpen(false);
+  }, [blocked]);
 
   // After a rejoin, not on mount: a reload mounts before the snapshot arrives,
   // and a reconnect doesn't remount at all.
@@ -111,50 +120,9 @@ export default function GamePlayView() {
 
   return (
     <Stack sx={{ minHeight: "100vh" }}>
-      <Box
-        sx={{
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-          px: 2,
-          py: 1,
-          borderBottom: 1,
-          borderColor: "divider",
-        }}
-      >
-        <Stack direction="row" spacing={1} alignItems="center">
-          <Avatar sx={{ width: 32, height: 32 }}>
-            {username?.charAt(0).toUpperCase()}
-          </Avatar>
-          <Box>
-            <Typography variant="body2" fontWeight={700}>
-              {username}
-            </Typography>
-            <Typography variant="caption" color="text.secondary">
-              {points} pts
-            </Typography>
-          </Box>
-        </Stack>
-        <Stack direction="row" spacing={1} alignItems="center">
-          <IconButton size="small" onClick={() => setInventoryOpen(true)}>
-            <Badge badgeContent={inventory.length} color="primary">
-              <Inventory2Icon />
-            </Badge>
-          </IconButton>
-          <Box sx={{ bgcolor: "action.hover", borderRadius: 2, px: 1.5, py: 0.5 }}>
-            <Typography variant="body2" fontWeight={700}>
-              {formatClock(timerState.timeRemaining)}
-            </Typography>
-          </Box>
-        </Stack>
-      </Box>
-
-      <HostAwayBanner />
-      <FreezeOverlay />
+      {freeze && <FreezeOverlay freeze={freeze} />}
       <TimeUpOverlay />
-      <ActiveEffectsBar />
-      <ViewingEyeStatus />
-      <InventoryModal open={inventoryOpen} onClose={() => setInventoryOpen(false)} />
+      <InventoryModal open={inventoryOpen && !blocked} onClose={() => setInventoryOpen(false)} />
       <Snackbar
         open={snackbarOpen && Boolean(lastGameEvent)}
         autoHideDuration={4000}
@@ -163,42 +131,91 @@ export default function GamePlayView() {
         anchorOrigin={{ vertical: "top", horizontal: "center" }}
       />
 
-      <Box sx={{ flex: 1, p: 2 }}>
-        {activeTab === "recipe" && <RecipeTab />}
-        {activeTab === "designs" && <DesignsTab />}
-        {activeTab === "store" && <StoreTab />}
-        {activeTab === "minigames" && <MinigamesTab />}
-        {activeTab === "challenges" && <ChallengeTab />}
-      </Box>
+      {/* Nothing behind a blocking overlay can be reached by keyboard. */}
+      <Stack sx={{ flex: 1 }} inert={blocked}>
+        <Box
+          sx={{
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            px: 2,
+            py: 1,
+            borderBottom: 1,
+            borderColor: "divider",
+          }}
+        >
+          <Stack direction="row" spacing={1} alignItems="center">
+            <Avatar sx={{ width: 32, height: 32 }}>
+              {username?.charAt(0).toUpperCase()}
+            </Avatar>
+            <Box>
+              <Typography variant="body2" fontWeight={700}>
+                {username}
+              </Typography>
+              <Typography variant="caption" color="text.secondary">
+                {points} pts
+              </Typography>
+            </Box>
+          </Stack>
+          <Stack direction="row" spacing={1} alignItems="center">
+            <IconButton
+              size="small"
+              aria-label={`Inventory, ${inventory.length} ${inventory.length === 1 ? "item" : "items"}`}
+              onClick={() => setInventoryOpen(true)}
+            >
+              <Badge badgeContent={inventory.length} color="primary">
+                <Inventory2Icon />
+              </Badge>
+            </IconButton>
+            <Box sx={{ bgcolor: "action.hover", borderRadius: 2, px: 1.5, py: 0.5 }}>
+              <Typography variant="body2" fontWeight={700}>
+                {formatClock(timerState.timeRemaining)}
+              </Typography>
+            </Box>
+          </Stack>
+        </Box>
 
-      <BottomNavigation
-        value={activeTab}
-        onChange={(_event, value: TabValue) => setActiveTab(value)}
-        showLabels
-        sx={{ borderTop: 1, borderColor: "divider" }}
-      >
-        {visibleTabs.map((tab) => (
-          <BottomNavigationAction
-            key={tab.value}
-            value={tab.value}
-            label={tab.label}
-            icon={
-              tab.value === "challenges" ? (
-                <Badge
-                  variant="dot"
-                  color="error"
-                  invisible={!challengeWaiting}
-                  slotProps={{ badge: { "aria-label": challengeWaiting ? "New challenge" : undefined } }}
-                >
-                  {tab.icon}
-                </Badge>
-              ) : (
-                tab.icon
-              )
-            }
-          />
-        ))}
-      </BottomNavigation>
+        <HostAwayBanner />
+        <ActiveEffectsBar />
+        <ViewingEyeStatus />
+
+        <Box sx={{ flex: 1, p: 2 }}>
+          {activeTab === "recipe" && <RecipeTab />}
+          {activeTab === "designs" && <DesignsTab />}
+          {activeTab === "store" && <StoreTab />}
+          {activeTab === "minigames" && <MinigamesTab />}
+          {activeTab === "challenges" && <ChallengeTab />}
+        </Box>
+
+        <BottomNavigation
+          value={activeTab}
+          onChange={(_event, value: TabValue) => setActiveTab(value)}
+          showLabels
+          sx={{ borderTop: 1, borderColor: "divider" }}
+        >
+          {visibleTabs.map((tab) => (
+            <BottomNavigationAction
+              key={tab.value}
+              value={tab.value}
+              label={tab.label}
+              icon={
+                tab.value === "challenges" ? (
+                  <Badge
+                    variant="dot"
+                    color="error"
+                    invisible={!challengeWaiting}
+                    slotProps={{ badge: { "aria-label": challengeWaiting ? "New challenge" : undefined } }}
+                  >
+                    {tab.icon}
+                  </Badge>
+                ) : (
+                  tab.icon
+                )
+              }
+            />
+          ))}
+        </BottomNavigation>
+      </Stack>
     </Stack>
   );
 }

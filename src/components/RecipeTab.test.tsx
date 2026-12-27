@@ -9,6 +9,7 @@ const { purchaseIcingMock, storeState } = vi.hoisted(() => ({
     selectedRecipe: [{ id: "cosmopolitan", name: "Cosmopolitan" }] as RecipeOption[],
     unlocks: { ingredients: [] as string[], designs: [] as string[], icing: false },
     points: 100,
+    activeBuffs: {} as Record<string, ActiveEffect>,
     activeDebuffs: {} as Record<string, ActiveEffect>,
   },
 }));
@@ -21,6 +22,7 @@ vi.mock("../store/gameSessionStore", () => ({
   ) => selector({ ...storeState, purchaseIcing: purchaseIcingMock }),
 }));
 
+import { ICING_PRICE } from "../data/designSteps";
 import RecipeTab from "./RecipeTab";
 
 describe("RecipeTab", () => {
@@ -30,6 +32,7 @@ describe("RecipeTab", () => {
     storeState.selectedRecipe = [{ id: "cosmopolitan", name: "Cosmopolitan" }];
     storeState.unlocks = { ingredients: [], designs: [], icing: false };
     storeState.points = 100;
+    storeState.activeBuffs = {};
     storeState.activeDebuffs = {};
   });
 
@@ -211,5 +214,21 @@ describe("RecipeTab", () => {
     expect(screen.getByText("Solar Flare!")).toBeInTheDocument();
     expect(screen.queryByText("Cosmopolitan")).not.toBeInTheDocument();
     expect(screen.queryByText("Vodka")).not.toBeInTheDocument();
+  });
+
+  it("unlocks icing at the discounted price with Haggler", () => {
+    storeState.gameType = "design";
+    storeState.selectedRecipe = [{ id: "snowman", name: "Snowman" }];
+    storeState.activeBuffs = { haggler: { item: { id: "haggler", name: "Haggler", category: "buff", price: 100 }, expiresAt: Date.now() + 5000 } };
+    storeState.points = Math.round(ICING_PRICE * 0.75);
+    render(<RecipeTab />);
+
+    fireEvent.click(screen.getByRole("button", { name: /^Unlock icing/ }));
+    expect(purchaseIcingMock).toHaveBeenCalled();
+  });
+
+  it("names the progress bar", () => {
+    render(<RecipeTab />);
+    expect(screen.getByRole("progressbar", { name: "Ingredients collected" })).toBeInTheDocument();
   });
 });

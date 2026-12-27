@@ -19,7 +19,7 @@ import {
   Stack,
   Typography,
 } from "@mui/material";
-import { useState, type ReactElement, type ReactNode } from "react";
+import { useEffect, useState, type ReactElement, type ReactNode } from "react";
 import { getBuffDebuffDefinition } from "../data/buffsDebuffs";
 import { useGameSessionStore } from "../store/gameSessionStore";
 import type { StoreItem } from "../types/game";
@@ -102,6 +102,11 @@ export default function InventoryModal({ open, onClose }: InventoryModalProps) {
 
   const closeMenu = () => setTargetMenu(null);
 
+  // The menu is separate from the dialog, so it has to be closed with it.
+  useEffect(() => {
+    if (!open) setTargetMenu(null);
+  }, [open]);
+
   return (
     <Dialog open={open} onClose={onClose} fullWidth maxWidth="xs">
       <DialogTitle sx={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
@@ -114,12 +119,12 @@ export default function InventoryModal({ open, onClose }: InventoryModalProps) {
         <Typography variant="overline" color="success.main" fontWeight={700}>
           Buffs — help yourself
         </Typography>
+        {buffs.length === 0 && (
+          <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+            No buffs yet.
+          </Typography>
+        )}
         <List disablePadding sx={{ mb: 2 }}>
-          {buffs.length === 0 && (
-            <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
-              No buffs yet.
-            </Typography>
-          )}
           {buffs.map((aggregated) => (
             <InventoryRow
               key={aggregated.item.id}
@@ -143,12 +148,12 @@ export default function InventoryModal({ open, onClose }: InventoryModalProps) {
         <Typography variant="overline" color="error.main" fontWeight={700}>
           Debuffs — hinder rivals
         </Typography>
+        {debuffs.length === 0 && (
+          <Typography variant="body2" color="text.secondary">
+            No debuffs yet.
+          </Typography>
+        )}
         <List disablePadding>
-          {debuffs.length === 0 && (
-            <Typography variant="body2" color="text.secondary">
-              No debuffs yet.
-            </Typography>
-          )}
           {debuffs.map((aggregated) => (
             <InventoryRow
               key={aggregated.item.id}
@@ -175,12 +180,12 @@ export default function InventoryModal({ open, onClose }: InventoryModalProps) {
         <Typography variant="overline" color="text.secondary" fontWeight={700}>
           Tools
         </Typography>
+        {tools.length === 0 && (
+          <Typography variant="body2" color="text.secondary">
+            No tools yet.
+          </Typography>
+        )}
         <List disablePadding>
-          {tools.length === 0 && (
-            <Typography variant="body2" color="text.secondary">
-              No tools yet.
-            </Typography>
-          )}
           {tools.map((aggregated) => (
             <InventoryRow
               key={aggregated.item.id}

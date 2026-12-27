@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ActiveEffect, GameType, RecipeOption, StoreItemConfig } from "../types/game";
 
@@ -13,6 +13,7 @@ const { purchaseItemMock, requestStoreStateMock, storeState } = vi.hoisted(() =>
     storeConfig: {} as Record<string, StoreItemConfig>,
     customItems: [],
     unlocks: { ingredients: [] as string[], designs: [] as string[], icing: false },
+    activeBuffs: {} as Record<string, ActiveEffect>,
     activeDebuffs: {} as Record<string, ActiveEffect>,
   },
 }));
@@ -48,6 +49,7 @@ describe("StoreTab", () => {
     storeState.storeQuantities = {};
     storeState.storeConfig = {};
     storeState.unlocks = { ingredients: [], designs: [], icing: false };
+    storeState.activeBuffs = {};
     storeState.activeDebuffs = {};
   });
 
@@ -221,5 +223,50 @@ describe("StoreTab", () => {
 
     expect(screen.getByText(/Store closed/)).toBeInTheDocument();
     expect(screen.queryByText("Vodka")).not.toBeInTheDocument();
+  });
+
+  describe("with Haggler", () => {
+    const cleanseCard = () => screen.getByText("Debuff Cleanse").closest(".MuiCard-root") as HTMLElement;
+
+    it("shows the discounted price next to the full one, and sells at it", () => {
+      storeState.activeBuffs = { haggler: { item: { id: "haggler", name: "Haggler", category: "buff", price: 100 }, expiresAt: Date.now() + 5000 } };
+      storeState.points = 60;
+      render(<StoreTab />);
+      switchToTab("Buffs");
+
+      const card = within(cleanseCard());
+      expect(cleanseCard()).toHaveTextContent("60 full price 80 pts");
+      expect(card.getByText("80")).toHaveProperty("tagName", "S");
+      fireEvent.click(card.getByRole("button", { name: "Buy" }));
+      expect(purchaseItemMock).toHaveBeenCalledWith(expect.objectContaining({ id: "debuff-cleanse", price: 80 }));
+    });
+
+    it("discounts the host's price, rounded like the server does", () => {
+      storeState.activeBuffs = { haggler: { item: { id: "haggler", name: "Haggler", category: "buff", price: 100 }, expiresAt: Date.now() + 5000 } };
+      storeState.storeConfig = { vodka: { price: 50 } };
+      storeState.points = 38;
+      render(<StoreTab />);
+      const card = screen.getByText("Vodka").closest(".MuiCard-root") as HTMLElement;
+      // 37.5 rounds up, so 38 is just enough.
+      expect(card).toHaveTextContent("38 full price 50 pts");
+      expect(within(card).getByRole("button", { name: "Buy" })).toBeEnabled();
+    });
+
+    it("goes back to full prices when it runs out", () => {
+      vi.useFakeTimers();
+      try {
+        storeState.activeBuffs = { haggler: { item: { id: "haggler", name: "Haggler", category: "buff", price: 100 }, expiresAt: Date.now() + 5000 } };
+        storeState.points = 60;
+        render(<StoreTab />);
+        switchToTab("Buffs");
+        expect(within(cleanseCard()).getByRole("button", { name: "Buy" })).toBeEnabled();
+        act(() => vi.advanceTimersByTime(6000));
+        expect(cleanseCard()).toHaveTextContent("80 pts");
+        expect(cleanseCard()).not.toHaveTextContent("full price");
+        expect(within(cleanseCard()).getByRole("button", { name: "Buy" })).toBeDisabled();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
   });
 });
