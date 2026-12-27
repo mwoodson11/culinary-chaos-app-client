@@ -184,6 +184,10 @@ export interface RejoinSnapshot {
   hostConnected: boolean;
   challenge?: Challenge | null;
   challengeConfig?: ChallengeDisplayConfig | null;
+  // This player's state in the Standard Game being played; null otherwise.
+  challengePlay?: ChallengePlaySnapshot | null;
+  // The player this one has a Viewing Eye on, if any.
+  viewingEye?: ViewingEyeInfo | null;
   pastChallenges?: Challenge[];
   self: {
     points: number;
@@ -192,6 +196,16 @@ export interface RejoinSnapshot {
     activeBuffs: Record<string, ActiveEffect>;
     activeDebuffs: Record<string, ActiveEffect>;
   } | null;
+}
+
+// Durations, not timestamps: this device's clock may be off.
+export interface ChallengePlaySnapshot {
+  elapsedMs: number;
+  secondsLeft: number | null;
+  mathProblem: string | null;
+  colorQuestion: ColorQuestion | null;
+  reflexPrompt: ReflexPrompt | null;
+  reflexResults: ReflexResult[];
 }
 
 export interface DisconnectedSeats {

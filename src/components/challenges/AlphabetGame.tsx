@@ -1,5 +1,5 @@
 import { Box, LinearProgress, Stack, TextField, Typography } from "@mui/material";
-import { useState, type ChangeEvent } from "react";
+import type { ChangeEvent } from "react";
 import { useNow } from "../../hooks/useNow";
 import { useGameSessionStore } from "../../store/gameSessionStore";
 
@@ -11,8 +11,9 @@ export default function AlphabetGame() {
   const score = useGameSessionStore((state) => state.alphabetScore);
   const missed = useGameSessionStore((state) => state.alphabetMiss);
   const submitLetter = useGameSessionStore((state) => state.submitAlphabetLetter);
-  const [startedAt] = useState(() => Date.now());
+  const startedAt = useGameSessionStore((state) => state.challengeStartedAt);
   const now = useNow(100);
+  const elapsedMs = startedAt === null ? 0 : Math.max(0, now - startedAt);
   const done = score >= ALPHABET_LENGTH;
   const nextLetter = String.fromCharCode(65 + score);
 
@@ -56,7 +57,7 @@ export default function AlphabetGame() {
         </>
       )}
       <Typography variant="body2" color="primary.main" textAlign="center" fontFamily="monospace">
-        Time: {((now - startedAt) / 1000).toFixed(2)}s
+        Time: {(elapsedMs / 1000).toFixed(2)}s
       </Typography>
     </Stack>
   );

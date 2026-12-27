@@ -8,6 +8,7 @@ import type {
   ColorQuestion,
   ReflexPrompt,
   ReflexResult,
+  RejoinSnapshot,
 } from "../types/game";
 
 // Challenge state and actions (challenges spec, design D8), kept apart from
@@ -20,6 +21,10 @@ export interface ChallengeState {
   challengeCountdown: number | null;
   // Seconds left in a timed Standard Game; null when untimed or not running.
   challengeSecondsLeft: number | null;
+  // When play began, by this device's clock.
+  challengeStartedAt: number | null;
+  // Set by a rejoin into a live challenge; asks the play screen to open its tab.
+  resumeChallenge: boolean;
   pastChallenges: Challenge[];
   challengeFormOptions: ChallengeFormOptions | null;
   // This player's current round state for each game.
@@ -48,12 +53,14 @@ export interface ChallengeActions {
   requestChallengeState: () => void;
   requestPastChallenges: () => void;
   clearChallengeNotice: () => void;
+  clearResumeChallenge: () => void;
 }
 
 // Per-play state, cleared whenever a different challenge arrives or play begins.
 const PLAY_RESET = {
   challengeCountdown: null,
   challengeSecondsLeft: null,
+  challengeStartedAt: null,
   alphabetScore: 0,
   alphabetMiss: false,
   mathProblem: null,
@@ -71,6 +78,7 @@ export const CHALLENGE_RESET: ChallengeState = {
   pastChallenges: [],
   challengeFormOptions: null,
   challengeNotice: null,
+  resumeChallenge: false,
 };
 
 type SliceSet = (
@@ -86,6 +94,31 @@ function applyChallengeMessage(set: SliceSet, message: ChallengeMessage) {
     challengeConfig: message.config,
     ...(message.challenge && message.challenge.status !== "countdown" ? { challengeCountdown: null } : {}),
   }));
+}
+
+// Challenge state from a rejoin snapshot (session-restore spec). Replaces all
+// play state, so nothing from before a reconnect lingers.
+export function restoreChallenge(snapshot: RejoinSnapshot): Partial<ChallengeState> {
+  const challenge = snapshot.challenge ?? null;
+  const play = snapshot.challengePlay ?? null;
+  const progress = snapshot.username ? challenge?.progress[snapshot.username] : undefined;
+  const live = challenge?.status === "countdown" || challenge?.status === "running";
+  return {
+    ...PLAY_RESET,
+    challenge,
+    challengeConfig: snapshot.challengeConfig ?? null,
+    pastChallenges: snapshot.pastChallenges ?? [],
+    resumeChallenge: live && progress !== undefined && !progress.out,
+    ...(play && {
+      challengeStartedAt: Date.now() - play.elapsedMs,
+      challengeSecondsLeft: play.secondsLeft,
+      alphabetScore: challenge?.game === "alphabet" ? (progress?.score ?? 0) : 0,
+      mathProblem: play.mathProblem,
+      colorQuestion: play.colorQuestion,
+      reflexPrompt: play.reflexPrompt,
+      reflexResults: play.reflexResults,
+    }),
+  };
 }
 
 // Feedback for the current challenge only; anything for an old one is dropped.
@@ -104,7 +137,12 @@ function registerChallengeListeners(set: SliceSet, get: SliceGet) {
     set({ challengeCountdown: null, challengeSecondsLeft: null, reflexPrompt: null });
   });
   socket.on("standardChallengeStart", (message: ChallengeMessage & { endsAt: number | null }) => {
-    set({ ...PLAY_RESET, challenge: message.challenge, challengeConfig: message.config });
+    set({
+      ...PLAY_RESET,
+      challenge: message.challenge,
+      challengeConfig: message.config,
+      challengeStartedAt: Date.now(),
+    });
     const timeLimitMs = message.config?.timeLimitMs;
     if (timeLimitMs) set({ challengeSecondsLeft: Math.round(timeLimitMs / 1000) });
   });
@@ -191,5 +229,6 @@ export function createChallengeSlice(set: SliceSet, get: SliceGet): ChallengeAct
     requestChallengeState: () => socket.emit("requestChallengeState", { gameid: get().gameid }),
     requestPastChallenges: () => socket.emit("getPastChallenges", { gameid: get().gameid }),
     clearChallengeNotice: () => set({ challengeNotice: null }),
+    clearResumeChallenge: () => set({ resumeChallenge: false }),
   };
 }

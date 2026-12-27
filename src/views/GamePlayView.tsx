@@ -66,6 +66,8 @@ export default function GamePlayView() {
       state.challenge?.status === "open" &&
       !state.challenge.participants.includes(state.username ?? ""),
   );
+  const resumeChallenge = useGameSessionStore((state) => state.resumeChallenge);
+  const clearResumeChallenge = useGameSessionStore((state) => state.clearResumeChallenge);
   const requestTimerState = useGameSessionStore(
     (state) => state.requestTimerState,
   );
@@ -90,6 +92,14 @@ export default function GamePlayView() {
   const [activeTab, setActiveTab] = useState<TabValue>("recipe");
   const [inventoryOpen, setInventoryOpen] = useState(false);
   const [snackbarOpen, setSnackbarOpen] = useState(false);
+
+  // After a rejoin, not on mount: a reload mounts before the snapshot arrives,
+  // and a reconnect doesn't remount at all.
+  useEffect(() => {
+    if (!resumeChallenge) return;
+    setActiveTab("challenges");
+    clearResumeChallenge();
+  }, [resumeChallenge, clearResumeChallenge]);
 
   useEffect(() => {
     if (lastGameEvent) setSnackbarOpen(true);

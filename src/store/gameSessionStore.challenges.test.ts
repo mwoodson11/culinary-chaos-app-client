@@ -12,7 +12,7 @@ vi.mock("../socket", () => ({
 }));
 
 import { socket } from "../socket";
-import type { Challenge } from "../types/game";
+import type { Challenge, ChallengePlaySnapshot, RejoinSnapshot } from "../types/game";
 import { useGameSessionStore } from "./gameSessionStore";
 
 function fromServer(event: string, payload?: unknown) {
@@ -156,5 +156,108 @@ describe("gameSessionStore — challenges", () => {
     });
     expect(useGameSessionStore.getState().challenge).toMatchObject({ id: "c1", participants: ["Mark"] });
     expect(useGameSessionStore.getState().challengeConfig?.name).toBe("Type the Alphabet");
+  });
+
+  describe("rejoining mid-challenge", () => {
+    const PLAY: ChallengePlaySnapshot = {
+      elapsedMs: 18_000,
+      secondsLeft: 12,
+      mathProblem: null,
+      colorQuestion: null,
+      reflexPrompt: null,
+      reflexResults: [],
+    };
+
+    function rejoin(
+      fields: Partial<Challenge>,
+      play: Partial<ChallengePlaySnapshot> | null,
+      extra: Partial<RejoinSnapshot> = {},
+    ) {
+      const snapshot: RejoinSnapshot = {
+        gameid: "1234",
+        gameType: "baking",
+        role: "player",
+        username: "Mark",
+        phase: "playing",
+        gameStarted: true,
+        gameEnded: false,
+        players: ["Mark", "Sarah"],
+        recipe: [],
+        recipeCount: 1,
+        gameSettings: { gameTimeMinutes: 15, startingPoints: 100 },
+        timer: { timeRemaining: 400, isRunning: true, timeUp: false },
+        playerPoints: {},
+        storeQuantities: {},
+        storeConfig: {},
+        results: null,
+        hostConnected: true,
+        challenge: challenge({
+          status: "running",
+          participants: ["Mark"],
+          progress: { Mark: { score: 5, finished: false } },
+          ...fields,
+        }),
+        challengeConfig: CONFIG,
+        challengePlay: play && { ...PLAY, ...play },
+        self: null,
+        ...extra,
+      };
+      fromServer("rejoinSuccess", snapshot);
+      return useGameSessionStore.getState();
+    }
+
+    it("restores the alphabet, with the real start time", () => {
+      const state = rejoin({}, { secondsLeft: 42 });
+      expect(state).toMatchObject({ alphabetScore: 5, challengeSecondsLeft: 42, resumeChallenge: true });
+      expect(Date.now() - (state.challengeStartedAt ?? 0)).toBeGreaterThanOrEqual(18_000);
+      expect(Date.now() - (state.challengeStartedAt ?? 0)).toBeLessThan(19_000);
+    });
+
+    it("restores the other games, replacing what was there before a reconnect", () => {
+      fromServer("standardChallengeStart", { challenge: challenge({ status: "running" }), config: CONFIG, endsAt: 1 });
+      fromServer("mathProblem", { challengeId: "c1", text: "1 + 1" });
+      fromServer("mathAnswerFeedback", { challengeId: "c1", correct: false });
+      expect(rejoin({ game: "quickMaths" }, { mathProblem: "7 x 8" })).toMatchObject({
+        mathProblem: "7 x 8",
+        mathFeedback: null,
+        challengeSecondsLeft: 12,
+        alphabetScore: 0,
+      });
+
+      const colorQuestion = { word: "red", ink: "blue", options: ["red", "blue"] };
+      expect(rejoin({ game: "colorScheme" }, { colorQuestion })).toMatchObject({ colorQuestion, mathProblem: null });
+
+      const reflexPrompt = { round: 3, rounds: 5, state: "wait" as const };
+      const reflexResults = [{ round: 3, ms: 1000, early: true }];
+      expect(rejoin({ game: "reflex" }, { secondsLeft: null, reflexPrompt, reflexResults })).toMatchObject({
+        reflexPrompt,
+        reflexResults,
+        challengeSecondsLeft: null,
+      });
+    });
+
+    it("asks for the Challenge tab only for a participant in a live challenge", () => {
+      expect(rejoin({ status: "countdown" }, null).resumeChallenge).toBe(true);
+      useGameSessionStore.getState().clearResumeChallenge();
+      expect(useGameSessionStore.getState().resumeChallenge).toBe(false);
+
+      expect(rejoin({ status: "open" }, null).resumeChallenge).toBe(false);
+      expect(rejoin({ status: "complete" }, null).resumeChallenge).toBe(false);
+      expect(rejoin({ progress: {} }, null).resumeChallenge).toBe(false);
+      expect(rejoin({ progress: { Mark: { score: 1, finished: false, out: true } } }, null).resumeChallenge).toBe(false);
+      expect(rejoin({}, null, { role: "host", username: null }).resumeChallenge).toBe(false);
+    });
+
+    it("restores or clears the Viewing Eye panel", () => {
+      const viewingEye = {
+        username: "Sarah",
+        points: 90,
+        inventory: [],
+        unlocks: { ingredients: [], designs: [], icing: false },
+        expiresAt: 9999,
+      };
+      expect(rejoin({}, null, { viewingEye }).viewingEyeInfo).toEqual(viewingEye);
+      expect(rejoin({}, null, { viewingEye: null }).viewingEyeInfo).toBeNull();
+    });
   });
 });

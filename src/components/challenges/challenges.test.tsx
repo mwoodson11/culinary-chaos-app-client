@@ -162,6 +162,18 @@ describe("Player challenge tab", () => {
     expect(socket.emit).toHaveBeenCalledWith("submitAlphabetLetter", { gameid: "1001", challengeId: "c1", letter: "b" });
   });
 
+  it("keeps the alphabet timer running across a tab switch", () => {
+    setup({
+      challenge: challenge({ status: "running", participants: ["Mark"], progress: { Mark: { score: 0, finished: false } } }),
+      challengeStartedAt: Date.now() - 13_000,
+    });
+    const { unmount } = render(<ChallengeTab />);
+    expect(screen.getByText(/^Time: 13\.\d\ds$/)).toBeInTheDocument();
+    unmount();
+    render(<ChallengeTab />);
+    expect(screen.getByText(/^Time: 13\.\d\ds$/)).toBeInTheDocument();
+  });
+
   it("sends the chosen color in Color Scheme", () => {
     setup({
       challenge: challenge({

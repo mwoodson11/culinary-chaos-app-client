@@ -44,7 +44,6 @@ describe("gameSessionStore", () => {
       activeDebuffs: {},
       lastGameEvent: null,
       viewingEyeInfo: null,
-      watchedBy: null,
     });
     vi.clearAllMocks();
   });
@@ -569,14 +568,5 @@ describe("gameSessionStore", () => {
     listeners.get("viewingEyePlayerInfo")?.(payload);
 
     expect(useGameSessionStore.getState().viewingEyeInfo).toEqual(payload);
-  });
-
-  it("sets watchedBy when the server emits viewingEyeTargetNotified", () => {
-    listeners.get("viewingEyeTargetNotified")?.({ watcher: "Mark", expiresAt: 9999 });
-
-    expect(useGameSessionStore.getState().watchedBy).toEqual({
-      username: "Mark",
-      expiresAt: 9999,
-    });
   });
 });

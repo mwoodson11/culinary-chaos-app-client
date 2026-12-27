@@ -119,7 +119,7 @@ export const DEBUFF_DEFINITIONS: BuffDebuffDefinition[] = [
   {
     id: "viewing-eye",
     name: "Viewing Eye",
-    description: "Grants you a live view of target's info for 2 minutes.",
+    description: "Shows you a snapshot of another player's points and items for 2 minutes.",
     price: 150,
     category: "debuff",
     durationLabel: "2 min",

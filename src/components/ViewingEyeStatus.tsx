@@ -5,14 +5,15 @@ import { useGameSessionStore } from "../store/gameSessionStore";
 
 export default function ViewingEyeStatus() {
   const viewingEyeInfo = useGameSessionStore((state) => state.viewingEyeInfo);
-  const watchedBy = useGameSessionStore((state) => state.watchedBy);
+  // The target's side is the debuff itself, so it goes when the debuff does.
+  const watched = useGameSessionStore((state) => state.activeDebuffs["viewing-eye"]);
   const now = useNow();
 
   const watchingActive =
     viewingEyeInfo !== null &&
     (viewingEyeInfo.expiresAt === null || viewingEyeInfo.expiresAt > now);
   const watchedActive =
-    watchedBy !== null && (watchedBy.expiresAt === null || watchedBy.expiresAt > now);
+    watched !== undefined && (watched.expiresAt === null || watched.expiresAt > now);
 
   if (!watchingActive && !watchedActive) return null;
 
@@ -25,11 +26,11 @@ export default function ViewingEyeStatus() {
           {viewingEyeInfo.inventory.length === 1 ? "" : "s"}
         </Alert>
       )}
-      {watchedActive && watchedBy && (
+      {watchedActive && watched.sender && (
         <Chip
           size="small"
           icon={<VisibilityIcon fontSize="small" />}
-          label={`${watchedBy.username} is watching you`}
+          label={`${watched.sender} is watching you`}
         />
       )}
     </Stack>

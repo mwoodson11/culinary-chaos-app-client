@@ -11,6 +11,7 @@ import { socket } from "../socket";
 import {
   CHALLENGE_RESET,
   createChallengeSlice,
+  restoreChallenge,
   type ChallengeActions,
   type ChallengeState,
 } from "./challengeSlice";
@@ -95,7 +96,6 @@ interface GameSessionState extends ChallengeState, ChallengeActions {
   activeDebuffs: Record<string, ActiveEffect>;
   lastGameEvent: GameEventMessage | null;
   viewingEyeInfo: ViewingEyeInfo | null;
-  watchedBy: { username: string; expiresAt: number | null } | null;
   gameEnded: boolean;
   // The clock hit zero; the game is paused for the host to extend or end.
   timeUp: boolean;
@@ -224,7 +224,6 @@ const DEFAULT_SESSION_RESET = {
   activeDebuffs: {},
   lastGameEvent: null,
   viewingEyeInfo: null,
-  watchedBy: null,
   hostPlayers: [],
   eventLog: [],
   ...CHALLENGE_RESET,
@@ -422,9 +421,8 @@ export const useGameSessionStore = create<GameSessionState>((set, get) => {
       storeConfig: snapshot.storeConfig,
       customItems: snapshot.customItems ?? [],
       hostConnected: snapshot.hostConnected,
-      challenge: snapshot.challenge ?? null,
-      challengeConfig: snapshot.challengeConfig ?? null,
-      pastChallenges: snapshot.pastChallenges ?? [],
+      viewingEyeInfo: snapshot.viewingEye ?? null,
+      ...restoreChallenge(snapshot),
       restoring: false,
       restoreRoute: target.route,
     });
@@ -568,13 +566,6 @@ export const useGameSessionStore = create<GameSessionState>((set, get) => {
   socket.on("viewingEyePlayerInfo", (payload: ViewingEyeInfo) => {
     set({ viewingEyeInfo: payload });
   });
-
-  socket.on(
-    "viewingEyeTargetNotified",
-    (payload: { watcher: string; expiresAt: number | null }) => {
-      set({ watchedBy: { username: payload.watcher, expiresAt: payload.expiresAt } });
-    },
-  );
 
   const challengeActions = createChallengeSlice(set, get);
 

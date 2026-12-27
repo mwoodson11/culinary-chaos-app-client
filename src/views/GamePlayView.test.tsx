@@ -39,11 +39,13 @@ const {
   requestTimerStateMock,
   requestPlayerStatusMock,
   requestStoreStateMock,
+  clearResumeChallengeMock,
   storeState,
 } = vi.hoisted(() => ({
   requestTimerStateMock: vi.fn(),
   requestPlayerStatusMock: vi.fn(),
   requestStoreStateMock: vi.fn(),
+  clearResumeChallengeMock: vi.fn(),
   storeState: {
     gameid: "1001" as string | null,
     role: "player" as Role | null,
@@ -62,7 +64,7 @@ const {
     activeDebuffs: {} as Record<string, ActiveEffect>,
     lastGameEvent: null as { message: string; id: number } | null,
     viewingEyeInfo: null as ViewingEyeInfo | null,
-    watchedBy: null as { username: string; expiresAt: number | null } | null,
+    resumeChallenge: false,
     gameEnded: false,
     timeUp: false,
     storeConfig: {},
@@ -78,6 +80,7 @@ vi.mock("../store/gameSessionStore", () => ({
         requestTimerState: typeof requestTimerStateMock;
         requestPlayerStatus: typeof requestPlayerStatusMock;
         requestStoreState: typeof requestStoreStateMock;
+        clearResumeChallenge: typeof clearResumeChallengeMock;
         purchaseItem: () => void;
         useItem: () => void;
         applyDebuff: () => void;
@@ -89,6 +92,7 @@ vi.mock("../store/gameSessionStore", () => ({
       requestTimerState: requestTimerStateMock,
       requestPlayerStatus: requestPlayerStatusMock,
       requestStoreState: requestStoreStateMock,
+      clearResumeChallenge: clearResumeChallengeMock,
       purchaseItem: vi.fn(),
       useItem: vi.fn(),
       applyDebuff: vi.fn(),
@@ -115,7 +119,7 @@ describe("GamePlayView", () => {
     storeState.activeDebuffs = {};
     storeState.lastGameEvent = null;
     storeState.viewingEyeInfo = null;
-    storeState.watchedBy = null;
+    storeState.resumeChallenge = false;
     storeState.gameEnded = false;
     storeState.timeUp = false;
     storeState.challenge = null;
@@ -129,6 +133,26 @@ describe("GamePlayView", () => {
     storeState.challenge = { status: "open", participants: ["John"] };
     rerender(<GamePlayView />);
     expect(screen.queryByLabelText("New challenge")).not.toBeInTheDocument();
+  });
+
+  it("player: opens the Challenge tab when a rejoin asks, before or after mounting", () => {
+    storeState.resumeChallenge = true;
+    const { unmount } = render(<GamePlayView />);
+    expect(screen.getByText("Challenge tab")).toBeInTheDocument();
+    expect(clearResumeChallengeMock).toHaveBeenCalled();
+    unmount();
+
+    storeState.resumeChallenge = false;
+    const { rerender } = render(<GamePlayView />);
+    expect(screen.queryByText("Challenge tab")).not.toBeInTheDocument();
+    storeState.resumeChallenge = true;
+    rerender(<GamePlayView />);
+    expect(screen.getByText("Challenge tab")).toBeInTheDocument();
+
+    storeState.resumeChallenge = false;
+    rerender(<GamePlayView />);
+    fireEvent.click(screen.getByRole("button", { name: /^Games/ }));
+    expect(screen.queryByText("Challenge tab")).not.toBeInTheDocument();
   });
 
   it("player: time's up overlays the current tab and leaves it in place when cleared", () => {
