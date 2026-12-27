@@ -1,4 +1,5 @@
 import BuildIcon from "@mui/icons-material/Build";
+import LocalOfferIcon from "@mui/icons-material/LocalOffer";
 import CloseIcon from "@mui/icons-material/Close";
 import {
   Avatar,
@@ -87,6 +88,7 @@ export default function InventoryModal({ open, onClose }: InventoryModalProps) {
   const username = useGameSessionStore((state) => state.username);
   const consumeBuff = useGameSessionStore((state) => state.useItem);
   const applyDebuff = useGameSessionStore((state) => state.applyDebuff);
+  const spendCustomItem = useGameSessionStore((state) => state.useCustomItem);
 
   const [targetMenu, setTargetMenu] = useState<{ anchorEl: HTMLElement; item: StoreItem } | null>(
     null,
@@ -95,6 +97,7 @@ export default function InventoryModal({ open, onClose }: InventoryModalProps) {
   const buffs = aggregate(inventory.filter((item) => item.category === "buff"));
   const debuffs = aggregate(inventory.filter((item) => item.category === "debuff"));
   const tools = aggregate(inventory.filter((item) => item.category === "tool"));
+  const customItems = aggregate(inventory.filter((item) => item.category === "custom"));
   const otherPlayers = players.filter((player) => player !== username);
 
   const closeMenu = () => setTargetMenu(null);
@@ -186,6 +189,29 @@ export default function InventoryModal({ open, onClose }: InventoryModalProps) {
             />
           ))}
         </List>
+
+        {customItems.length > 0 && (
+          <>
+            <Divider sx={{ my: 2 }} />
+            <Typography variant="overline" color="primary.main" fontWeight={700}>
+              Custom — use, then show the host
+            </Typography>
+            <List disablePadding aria-label="Custom items">
+              {customItems.map((aggregated) => (
+                <InventoryRow
+                  key={aggregated.item.id}
+                  aggregated={aggregated}
+                  icon={<LocalOfferIcon fontSize="small" />}
+                  action={
+                    <Button size="small" variant="contained" onClick={() => spendCustomItem(aggregated.item.id)}>
+                      Use
+                    </Button>
+                  }
+                />
+              ))}
+            </List>
+          </>
+        )}
       </DialogContent>
 
       <Menu anchorEl={targetMenu?.anchorEl} open={Boolean(targetMenu)} onClose={closeMenu}>

@@ -175,6 +175,8 @@ describe("LobbyView", () => {
       gameTimeMinutes: 15,
       startingPoints: 100,
       automatedChallenges: { enabled: false, mode: "time", schedule: [] },
+      storeConfig: {},
+      customItems: [],
     });
   });
 
@@ -201,6 +203,25 @@ describe("LobbyView", () => {
     expect(
       screen.queryByRole("button", { name: "Start game" }),
     ).not.toBeInTheDocument();
+  });
+
+  it("non-host: the settings summary shows how many custom items there are", () => {
+    storeState.role = "player";
+    storeState.username = "John";
+    storeState.gameSettings = {
+      gameTimeMinutes: 20,
+      startingPoints: 100,
+      customItems: [{ id: "custom-1", name: "Pass", description: "", price: 10, stock: 2 }],
+    };
+
+    render(
+      <MemoryRouter>
+        <LobbyView />
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByText("Custom items")).toBeInTheDocument();
+    expect(screen.getByText("1")).toBeInTheDocument();
   });
 
   it("non-host: Leave game calls leaveGame and navigates home", () => {

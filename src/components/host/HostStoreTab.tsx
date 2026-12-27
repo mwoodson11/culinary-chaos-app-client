@@ -1,5 +1,6 @@
 import BuildIcon from "@mui/icons-material/Build";
 import KitchenIcon from "@mui/icons-material/Kitchen";
+import LocalOfferIcon from "@mui/icons-material/LocalOffer";
 import { Avatar, InputBase, Paper, Stack, Switch, Typography } from "@mui/material";
 import { useState, type ReactElement } from "react";
 import { INGREDIENT_PRICE, getToolsForGameType } from "../../data/storeItems";
@@ -83,6 +84,7 @@ function Section({ title, children }: { title: string; children: ReactElement[] 
 export default function HostStoreTab() {
   const gameType = useGameSessionStore((state) => state.gameType);
   const selectedRecipe = useGameSessionStore((state) => state.selectedRecipe);
+  const customItems = useGameSessionStore((state) => state.customItems);
 
   const ingredients: StoreItem[] = getRequiredIngredients(
     selectedRecipe.map((recipe) => recipe.id),
@@ -114,6 +116,17 @@ export default function HostStoreTab() {
           <HostStoreRow key={item.id} item={item} icon={<BuildIcon />} />
         ))}
       </Section>
+      {customItems.length > 0 && (
+        <Section title="Custom items">
+          {customItems.map((definition) => (
+            <HostStoreRow
+              key={definition.id}
+              item={{ id: definition.id, name: definition.name, category: "custom", price: definition.price }}
+              icon={<LocalOfferIcon />}
+            />
+          ))}
+        </Section>
+      )}
     </Stack>
   );
 }

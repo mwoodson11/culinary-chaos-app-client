@@ -13,6 +13,9 @@ export interface GameSettings {
   startingPoints: number;
   // Optional: absent means off (automated-challenges spec).
   automatedChallenges?: AutomatedChallengesSettings;
+  // Lobby store setup (custom-items spec); absent means catalog defaults.
+  storeConfig?: Record<string, StoreItemConfig>;
+  customItems?: CustomItemDefinition[];
 }
 
 export type AutomationMode = "time" | "purchases";
@@ -88,7 +91,23 @@ export interface PlayerUnlocks {
   icing: boolean;
 }
 
-export type StoreItemCategory = "ingredient" | "tool" | "buff" | "debuff";
+export type StoreItemCategory = "ingredient" | "tool" | "buff" | "debuff" | "custom";
+
+// A host-defined, in-person store item (custom-items spec): no automatic
+// effect, the host honors it in the room.
+export interface CustomItemDefinition {
+  id: string;
+  name: string;
+  description: string;
+  price: number;
+  stock: number;
+}
+
+export interface HeldCustomItem {
+  id: string;
+  name: string;
+  count: number;
+}
 
 export interface StoreItem {
   id: string;
@@ -136,6 +155,8 @@ export interface HostPlayerStatus {
   isConnected?: boolean;
   activeBuffs: Record<string, ActiveEffect>;
   activeDebuffs: Record<string, ActiveEffect>;
+  // Custom items the player holds (custom-items spec).
+  customItems?: HeldCustomItem[];
 }
 
 export type GamePhase = "lobby" | "intro" | "rules" | "countdown" | "playing";
@@ -158,6 +179,7 @@ export interface RejoinSnapshot {
   playerPoints: Record<string, number>;
   storeQuantities: Record<string, number>;
   storeConfig: Record<string, StoreItemConfig>;
+  customItems?: CustomItemDefinition[];
   results: GameResults | null;
   hostConnected: boolean;
   challenge?: Challenge | null;

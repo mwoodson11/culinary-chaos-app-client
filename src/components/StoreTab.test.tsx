@@ -11,6 +11,7 @@ const { purchaseItemMock, requestStoreStateMock, storeState } = vi.hoisted(() =>
     points: 100,
     storeQuantities: {} as Record<string, number>,
     storeConfig: {} as Record<string, StoreItemConfig>,
+    customItems: [],
     unlocks: { ingredients: [] as string[], designs: [] as string[], icing: false },
     activeDebuffs: {} as Record<string, ActiveEffect>,
   },

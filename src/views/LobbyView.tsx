@@ -242,6 +242,14 @@ export default function LobbyView() {
               {automationSummary(gameSettings.automatedChallenges)}
             </Typography>
           </Stack>
+          {(gameSettings.customItems?.length ?? 0) > 0 && (
+            <Stack direction="row" justifyContent="space-between">
+              <Typography variant="body2" color="text.secondary">
+                Custom items
+              </Typography>
+              <Typography variant="body2">{gameSettings.customItems?.length}</Typography>
+            </Stack>
+          )}
         </Stack>
       </Box>
 

@@ -1,5 +1,6 @@
 import BuildIcon from "@mui/icons-material/Build";
 import KitchenIcon from "@mui/icons-material/Kitchen";
+import LocalOfferIcon from "@mui/icons-material/LocalOffer";
 import {
   Alert,
   Avatar,
@@ -29,7 +30,12 @@ const CATEGORY_TABS: { value: StoreItemCategory; label: string }[] = [
   { value: "tool", label: "Tools" },
   { value: "buff", label: "Buffs" },
   { value: "debuff", label: "Debuffs" },
+  // Shown only when the host defined custom items (custom-items spec).
+  { value: "custom", label: "Custom" },
 ];
+
+const isStocked = (category: StoreItemCategory) =>
+  category === "ingredient" || category === "tool" || category === "custom";
 
 interface ListEntry {
   item: StoreItem;
@@ -102,7 +108,7 @@ function StoreListCard({ entry, stock, enabled }: StoreListCardProps) {
               {durationLabel ? ` (${durationLabel})` : ""}
             </Typography>
           )}
-          {(item.category === "ingredient" || item.category === "tool") && !outOfStock && (
+          {isStocked(item.category) && !outOfStock && (
             <Typography
               variant="caption"
               color={stock <= 2 ? "error.main" : "text.secondary"}
@@ -151,6 +157,7 @@ export default function StoreTab() {
   const storeConfig = useGameSessionStore((state) => state.storeConfig);
   const activeDebuffs = useGameSessionStore((state) => state.activeDebuffs);
   const requestStoreState = useGameSessionStore((state) => state.requestStoreState);
+  const customItems = useGameSessionStore((state) => state.customItems);
   const [category, setCategory] = useState<StoreItemCategory>("ingredient");
   const now = useNow();
 
@@ -184,13 +191,28 @@ export default function StoreTab() {
     durationLabel: definition.durationLabel,
   }));
 
+  const customEntries: ListEntry[] = customItems.map((definition) => ({
+    item: { id: definition.id, name: definition.name, category: "custom", price: definition.price },
+    icon: <LocalOfferIcon />,
+    description: definition.description || undefined,
+  }));
+
   const entriesByCategory: Record<StoreItemCategory, ListEntry[]> = {
     ingredient: ingredientEntries,
     tool: toolEntries,
     buff: buffEntries,
     debuff: debuffEntries,
+    custom: customEntries,
   };
-  const visibleEntries = entriesByCategory[category];
+  const tabs = CATEGORY_TABS.filter((tab) => tab.value !== "custom" || customEntries.length > 0);
+  // Fall back if the Custom tab was showing and its items went away.
+  const visibleEntries = entriesByCategory[tabs.some((tab) => tab.value === category) ? category : "ingredient"];
+  const stockOf = (item: StoreItem) => {
+    if (item.category === "custom") {
+      return storeQuantities[item.id] ?? customItems.find((c) => c.id === item.id)?.stock ?? 0;
+    }
+    return isStocked(item.category) ? (storeQuantities[item.id] ?? getDefaultStock(item)) : Infinity;
+  };
 
   return (
     <Stack spacing={2} sx={{ textAlign: "left" }}>
@@ -215,7 +237,7 @@ export default function StoreTab() {
         value={category}
         onChange={(_event, value: StoreItemCategory | null) => value && setCategory(value)}
       >
-        {CATEGORY_TABS.map((tab) => (
+        {tabs.map((tab) => (
           <ToggleButton key={tab.value} value={tab.value}>
             {tab.label}
           </ToggleButton>
@@ -242,11 +264,7 @@ export default function StoreTab() {
                 key={entry.item.id}
                 entry={{ ...entry, item: effective.item }}
                 enabled={effective.enabled}
-                stock={
-                  entry.item.category === "ingredient" || entry.item.category === "tool"
-                    ? (storeQuantities[entry.item.id] ?? getDefaultStock(entry.item))
-                    : Infinity
-                }
+                stock={stockOf(entry.item)}
               />
             );
           })}

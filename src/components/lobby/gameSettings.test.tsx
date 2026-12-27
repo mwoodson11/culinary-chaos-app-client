@@ -33,6 +33,7 @@ function setup(state: Partial<ReturnType<typeof useGameSessionStore.getState>> =
     role: "host",
     username: null,
     selectedRecipe: [{ id: "layer-cake", name: "Layer Cake" }],
+    gameType: "baking",
     gameSettings: { gameTimeMinutes: 15, startingPoints: 100 },
     challengeFormOptions: OPTIONS,
     ...state,
@@ -171,6 +172,83 @@ describe("Game settings dialog — automated challenges", () => {
         ],
       }),
     ).toBe("On, 3 scheduled");
+  });
+});
+
+describe("Game settings dialog — store items", () => {
+  beforeEach(() => setup());
+
+  const openGroup = (name: RegExp) => fireEvent.click(screen.getByRole("button", { name }));
+
+  it("shows each group's item count", () => {
+    render(<GameSettingsDialog open onClose={() => {}} />);
+    expect(screen.getByRole("button", { name: /Tools.*5 items/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Custom Items.*0 items/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Ingredients.*[0-9]+ items/ })).toBeInTheDocument();
+  });
+
+  it("saves a disabled tool and a repriced ingredient, and nothing for untouched items", () => {
+    render(<GameSettingsDialog open onClose={() => {}} />);
+    openGroup(/Tools/);
+    fireEvent.click(screen.getByRole("switch", { name: "Stand Mixer available" }));
+    openGroup(/Ingredients/);
+    fireEvent.change(screen.getByLabelText("Flour price"), { target: { value: "25" } });
+    fireEvent.change(screen.getByLabelText("Sugar price"), { target: { value: "15" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save settings" }));
+    expect(lastLobbySync()).toMatchObject({
+      gameSettings: { storeConfig: { "stand-mixer": { enabled: false }, flour: { price: 25 } }, customItems: [] },
+    });
+    expect((lastLobbySync() as { gameSettings: { storeConfig: object } }).gameSettings.storeConfig).not.toHaveProperty("sugar");
+  });
+
+  it("an invalid price blocks Save", () => {
+    render(<GameSettingsDialog open onClose={() => {}} />);
+    openGroup(/Tools/);
+    fireEvent.change(screen.getByLabelText("Whisk price"), { target: { value: "-3" } });
+    expect(screen.getByRole("button", { name: "Save settings" })).toBeDisabled();
+  });
+
+  it("adds a custom item and saves it", () => {
+    render(<GameSettingsDialog open onClose={() => {}} />);
+    openGroup(/Custom Items/);
+    fireEvent.click(screen.getByRole("button", { name: "Add item" }));
+    expect(screen.getByRole("button", { name: "Save settings" })).toBeDisabled();
+    fireEvent.change(screen.getByLabelText("Custom item 1: Name"), { target: { value: " Taste-test pass " } });
+    fireEvent.change(screen.getByLabelText("Custom item 1: What the holder gets"), { target: { value: "Taste a batter" } });
+    fireEvent.change(screen.getByLabelText("Custom item 1: Price"), { target: { value: "40" } });
+    fireEvent.change(screen.getByLabelText("Custom item 1: Quantity"), { target: { value: "3" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save settings" }));
+    const saved = lastLobbySync() as { gameSettings: { customItems: { id: string }[] } };
+    expect(saved.gameSettings.customItems).toEqual([
+      expect.objectContaining({ name: "Taste-test pass", description: "Taste a batter", price: 40, stock: 3 }),
+    ]);
+    expect(saved.gameSettings.customItems[0].id).toMatch(/^custom-[a-z0-9-]+$/);
+  });
+
+  it("an invalid custom quantity blocks Save", () => {
+    render(<GameSettingsDialog open onClose={() => {}} />);
+    openGroup(/Custom Items/);
+    fireEvent.click(screen.getByRole("button", { name: "Add item" }));
+    fireEvent.change(screen.getByLabelText("Custom item 1: Name"), { target: { value: "Pass" } });
+    fireEvent.change(screen.getByLabelText("Custom item 1: Quantity"), { target: { value: "0" } });
+    expect(screen.getByText("1 to 99")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Save settings" })).toBeDisabled();
+  });
+
+  it("Reset to defaults clears store overrides and custom items", () => {
+    setup({
+      gameSettings: {
+        gameTimeMinutes: 15,
+        startingPoints: 100,
+        storeConfig: { whisk: { enabled: false } },
+        customItems: [{ id: "custom-1", name: "Pass", description: "", price: 10, stock: 2 }],
+      },
+    });
+    render(<GameSettingsDialog open onClose={() => {}} />);
+    expect(screen.getByRole("button", { name: /Custom Items.*1 item/ })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Reset to defaults" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save settings" }));
+    expect(lastLobbySync()).toMatchObject({ gameSettings: { storeConfig: {}, customItems: [] } });
   });
 });
 

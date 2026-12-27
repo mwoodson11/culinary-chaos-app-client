@@ -16,6 +16,7 @@ import {
 } from "./challengeSlice";
 import type {
   ActiveEffect,
+  CustomItemDefinition,
   ActiveMinigame,
   DisconnectedSeats,
   EventLogEntry,
@@ -140,6 +141,10 @@ interface GameSessionState extends ChallengeState, ChallengeActions {
   purchaseIcing: () => void;
   purchaseDesign: (designId: string) => void;
   useItem: (item: StoreItem) => void;
+  // Spend one held custom item; the host honors it in person.
+  useCustomItem: (itemId: string) => void;
+  // This game's custom items, from storeUpdate.
+  customItems: CustomItemDefinition[];
   applyDebuff: (target: string, debuff: StoreItem) => void;
   endGame: () => void;
   adjustTimer: (delta: number) => void;
@@ -214,6 +219,7 @@ const DEFAULT_SESSION_RESET = {
   inventory: [],
   storeQuantities: {},
   storeConfig: {},
+  customItems: [] as CustomItemDefinition[],
   activeBuffs: {},
   activeDebuffs: {},
   lastGameEvent: null,
@@ -414,6 +420,7 @@ export const useGameSessionStore = create<GameSessionState>((set, get) => {
       activeDebuffs: snapshot.self?.activeDebuffs ?? {},
       storeQuantities: snapshot.storeQuantities,
       storeConfig: snapshot.storeConfig,
+      customItems: snapshot.customItems ?? [],
       hostConnected: snapshot.hostConnected,
       challenge: snapshot.challenge ?? null,
       challengeConfig: snapshot.challengeConfig ?? null,
@@ -488,10 +495,19 @@ export const useGameSessionStore = create<GameSessionState>((set, get) => {
     (payload: {
       quantities: Record<string, number>;
       config?: Record<string, StoreItemConfig>;
+      customItems?: CustomItemDefinition[];
     }) => {
-      set({ storeQuantities: payload.quantities, storeConfig: payload.config ?? {} });
+      set({
+        storeQuantities: payload.quantities,
+        storeConfig: payload.config ?? {},
+        customItems: payload.customItems ?? [],
+      });
     },
   );
+
+  socket.on("customItemUsed", (payload: { name: string }) => {
+    set({ lastGameEvent: { message: `You used ${payload.name} — show the host!`, id: Date.now() } });
+  });
 
   socket.on(
     "inventoryUpdate",
@@ -641,6 +657,9 @@ export const useGameSessionStore = create<GameSessionState>((set, get) => {
     useItem: (item) => {
       const { gameid, username } = get();
       socket.emit("useItem", { gameid, username, item });
+    },
+    useCustomItem: (itemId) => {
+      socket.emit("useCustomItem", { gameid: get().gameid, itemId });
     },
     applyDebuff: (target, debuff) => {
       const { gameid } = get();

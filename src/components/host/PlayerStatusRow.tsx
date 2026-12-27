@@ -1,5 +1,6 @@
 import AddIcon from "@mui/icons-material/Add";
 import CancelIcon from "@mui/icons-material/Cancel";
+import LocalOfferIcon from "@mui/icons-material/LocalOffer";
 import RemoveIcon from "@mui/icons-material/Remove";
 import {
   Avatar,
@@ -173,6 +174,16 @@ export default function PlayerStatusRow({ player }: { player: HostPlayerStatus }
       <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap" alignItems="center" sx={{ mt: 2 }}>
         <PointsAdjuster username={player.username} />
         <EffectChips player={player} />
+        {player.customItems?.map((held) => (
+          <Chip
+            key={`custom-${held.id}`}
+            size="small"
+            variant="outlined"
+            color="primary"
+            icon={<LocalOfferIcon fontSize="small" />}
+            label={`${held.name} ×${held.count}`}
+          />
+        ))}
       </Stack>
       <Stack direction="row" spacing={1} justifyContent="flex-end" sx={{ mt: 2 }}>
         <GrantMenu username={player.username} kind="buff" options={HOST_GRANTABLE_BUFFS} />

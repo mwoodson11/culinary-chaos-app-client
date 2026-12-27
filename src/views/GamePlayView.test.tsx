@@ -66,6 +66,7 @@ const {
     gameEnded: false,
     timeUp: false,
     storeConfig: {},
+    customItems: [],
     challenge: null as { status: string; participants: string[] } | null,
   },
 }));

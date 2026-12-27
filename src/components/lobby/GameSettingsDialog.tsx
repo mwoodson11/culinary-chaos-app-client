@@ -15,11 +15,20 @@ import {
   TextField,
   Typography,
 } from "@mui/material";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { INGREDIENT_PRICE, getToolsForGameType } from "../../data/storeItems";
 import { useGameSessionStore } from "../../store/gameSessionStore";
-import type { GameSettings } from "../../types/game";
+import type { GameSettings, StoreItem } from "../../types/game";
+import { getRequiredIngredients } from "../../utils/getRequiredIngredients";
 import AutomatedChallengesSection from "./AutomatedChallengesSection";
 import { AUTOMATION_OFF, fromSettings, isAutomationValid, toSettings, type AutomationDraft } from "./scheduleDraft";
+import StoreItemsSection from "./StoreItemsSection";
+import {
+  fromSettings as storeFromSettings,
+  isStoreDraftValid,
+  toSettings as storeToSettings,
+  type StoreDraft,
+} from "./storeDraft";
 
 const DEFAULTS = { gameTime: "20", startingPoints: "100" };
 
@@ -37,10 +46,29 @@ export default function GameSettingsDialog({ open, onClose }: GameSettingsDialog
   const options = useGameSessionStore((state) => state.challengeFormOptions);
   const updateGameSettings = useGameSessionStore((state) => state.updateGameSettings);
   const requestChallengeState = useGameSessionStore((state) => state.requestChallengeState);
+  const gameType = useGameSessionStore((state) => state.gameType);
+  const selectedRecipe = useGameSessionStore((state) => state.selectedRecipe);
+
+  // The built-in items the Store items section offers: the selected recipe's
+  // ingredients and this game type's tools.
+  const ingredients = useMemo<StoreItem[]>(
+    () =>
+      getRequiredIngredients(selectedRecipe.map((recipe) => recipe.id)).map((ingredient) => ({
+        id: ingredient.id,
+        name: ingredient.name,
+        category: "ingredient",
+        price: INGREDIENT_PRICE,
+      })),
+    [selectedRecipe],
+  );
+  const tools = useMemo(() => (gameType ? getToolsForGameType(gameType) : []), [gameType]);
 
   const [gameTime, setGameTime] = useState(String(gameSettings.gameTimeMinutes));
   const [startingPoints, setStartingPoints] = useState(String(gameSettings.startingPoints));
   const [automation, setAutomation] = useState<AutomationDraft>(() => fromSettings(gameSettings.automatedChallenges));
+  const [store, setStore] = useState<StoreDraft>(() =>
+    storeFromSettings(gameSettings.storeConfig, gameSettings.customItems, [...ingredients, ...tools]),
+  );
 
   // The draft starts from the saved settings when the dialog mounts (it's
   // only mounted while open), so lobby updates arriving mid-edit never wipe
@@ -50,7 +78,11 @@ export default function GameSettingsDialog({ open, onClose }: GameSettingsDialog
   }, [requestChallengeState]);
 
   const maxPoints = options?.maxPointsReward ?? Number.MAX_SAFE_INTEGER;
-  const valid = isWhole(gameTime, 1) && isWhole(startingPoints, 0) && isAutomationValid(automation, maxPoints);
+  const valid =
+    isWhole(gameTime, 1) &&
+    isWhole(startingPoints, 0) &&
+    isAutomationValid(automation, maxPoints) &&
+    isStoreDraftValid(store);
 
   const save = () => {
     if (!valid) return;
@@ -58,6 +90,7 @@ export default function GameSettingsDialog({ open, onClose }: GameSettingsDialog
       gameTimeMinutes: Number(gameTime),
       startingPoints: Number(startingPoints),
       automatedChallenges: toSettings(automation),
+      ...storeToSettings(store, [...ingredients, ...tools]),
     };
     updateGameSettings(settings);
     onClose();
@@ -67,6 +100,7 @@ export default function GameSettingsDialog({ open, onClose }: GameSettingsDialog
     setGameTime(DEFAULTS.gameTime);
     setStartingPoints(DEFAULTS.startingPoints);
     setAutomation(AUTOMATION_OFF);
+    setStore({ items: {}, custom: [] });
   };
 
   return (
@@ -115,6 +149,7 @@ export default function GameSettingsDialog({ open, onClose }: GameSettingsDialog
               />
             </Stack>
           </Stack>
+          <StoreItemsSection draft={store} onChange={setStore} ingredients={ingredients} tools={tools} />
           <AutomatedChallengesSection
             draft={automation}
             onChange={setAutomation}
