@@ -76,6 +76,21 @@ describe.each([
     expect(screen.queryByText("Hands up!")).not.toBeInTheDocument();
   });
 
+  it("safety after a hit lasts its full 5 minutes", () => {
+    render(<ActiveEffectsBar />);
+    fromServer("debuffApplied", {
+      debuff: { id: "steal-points", name: "Steal Points", category: "debuff", price: 100 },
+      outcome: "applied",
+      expiresAt: null,
+      protectedUntil: serverTime() + 5 * MINUTE,
+    });
+    expect(screen.getByText("Safe from debuffs · 5:00")).toBeInTheDocument();
+    advance(299_000);
+    expect(screen.getByText("Safe from debuffs · 0:01")).toBeInTheDocument();
+    advance(2_000);
+    expect(screen.queryByText(/Safe from debuffs/)).not.toBeInTheDocument();
+  });
+
   it("Store Closed closes the store for its full minute", () => {
     render(<StoreTab />);
     debuff("store-closed", "Store Closed", MINUTE);

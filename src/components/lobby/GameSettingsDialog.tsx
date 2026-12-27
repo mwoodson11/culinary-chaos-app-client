@@ -17,6 +17,7 @@ import {
 } from "@mui/material";
 import { useEffect, useMemo, useState } from "react";
 import { EFFECTS_OFF_MINUTES } from "../../data/buffsDebuffs";
+import { defaultGameMinutes } from "../../data/gameTime";
 import { INGREDIENT_PRICE, getToolsForGameType } from "../../data/storeItems";
 import { useGameSessionStore } from "../../store/gameSessionStore";
 import type { GameSettings, StoreItem } from "../../types/game";
@@ -31,7 +32,7 @@ import {
   type StoreDraft,
 } from "./storeDraft";
 
-const DEFAULTS = { gameTime: "20", startingPoints: "100" };
+const DEFAULT_STARTING_POINTS = "100";
 
 const isWhole = (value: string, min: number) => value !== "" && Number.isInteger(Number(value)) && Number(value) >= min;
 
@@ -98,8 +99,8 @@ export default function GameSettingsDialog({ open, onClose }: GameSettingsDialog
   };
 
   const reset = () => {
-    setGameTime(DEFAULTS.gameTime);
-    setStartingPoints(DEFAULTS.startingPoints);
+    setGameTime(String(defaultGameMinutes(selectedRecipe)));
+    setStartingPoints(DEFAULT_STARTING_POINTS);
     setAutomation(AUTOMATION_OFF);
     setStore({ items: {}, custom: [] });
   };

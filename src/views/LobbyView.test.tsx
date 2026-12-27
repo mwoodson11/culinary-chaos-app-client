@@ -211,7 +211,7 @@ describe("LobbyView", () => {
     storeState.gameSettings = {
       gameTimeMinutes: 20,
       startingPoints: 100,
-      customItems: [{ id: "custom-1", name: "Pass", description: "", price: 10, stock: 2 }],
+      customItems: [{ id: "custom-1", name: "Pass", description: "", price: 10, stock: 2, limit: 1 }],
     };
 
     render(

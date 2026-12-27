@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { useGameSessionStore } from "../../store/gameSessionStore";
 
 // Shared header for an in-progress minigame: title, status line, and "Back to
-// minigames" (which abandons the play — no points, no cooldown).
+// minigames" (which abandons the play — no points, and its cooldown stays).
 export default function MinigameFrame({
   title,
   status,

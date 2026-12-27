@@ -118,6 +118,41 @@ describe("gameSessionStore", () => {
     });
   });
 
+  describe("the recipe's game time", () => {
+    const YULE_LOG = [{ id: "yule-log", name: "Yule Log" }];
+    const LAYER_CAKE = [{ id: "layer-cake", name: "Layer Cake" }];
+    const minutes = () => useGameSessionStore.getState().gameSettings.gameTimeMinutes;
+    const choose = (recipe: typeof YULE_LOG) => useGameSessionStore.getState().updateRecipeSelection(recipe);
+
+    beforeEach(() => {
+      useGameSessionStore.setState({ gameid: "1001", selectedRecipe: [], gameSettings: DEFAULT_GAME_SETTINGS });
+    });
+
+    it("is 90 minutes for the Yule Log, sent to everyone", () => {
+      choose(YULE_LOG);
+      expect(minutes()).toBe(90);
+      expect(socket.emit).toHaveBeenLastCalledWith("updateLobbySelection", {
+        gameid: "1001",
+        recipe: YULE_LOG,
+        gameSettings: { ...DEFAULT_GAME_SETTINGS, gameTimeMinutes: 90 },
+      });
+    });
+
+    it.each([[LAYER_CAKE], [[]]])("goes back to 20 for another recipe, or none", (next) => {
+      choose(YULE_LOG);
+      choose(next);
+      expect(minutes()).toBe(20);
+    });
+
+    it("never replaces a time the host entered", () => {
+      useGameSessionStore.setState({ gameSettings: { ...DEFAULT_GAME_SETTINGS, gameTimeMinutes: 120 } });
+      choose(YULE_LOG);
+      expect(minutes()).toBe(120);
+      choose(LAYER_CAKE);
+      expect(minutes()).toBe(120);
+    });
+  });
+
   it("updateGameSettings sets gameSettings and emits updateLobbySelection", () => {
     useGameSessionStore.setState({ gameid: "1001" });
     const settings = { gameTimeMinutes: 15, startingPoints: 200 };
@@ -368,14 +403,14 @@ describe("gameSessionStore", () => {
     expect(sent()).toEqual(["purchaseItem", "purchaseIcing", "purchaseDesign"]);
   });
 
-  it("purchaseItem does not emit when the item is out of stock", () => {
+  it("purchaseItem does not emit when a custom item is out of stock", () => {
     useGameSessionStore.setState({
       gameid: "1001",
       username: "John",
       points: 100,
-      storeQuantities: { flour: 0 },
+      storeQuantities: { "custom-1": 0 },
     });
-    const item = { id: "flour", name: "Flour", category: "ingredient" as const, price: 15 };
+    const item = { id: "custom-1", name: "Sprinkles", category: "custom" as const, price: 15 };
 
     useGameSessionStore.getState().purchaseItem(item);
 

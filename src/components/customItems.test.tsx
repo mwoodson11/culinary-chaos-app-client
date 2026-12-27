@@ -26,6 +26,7 @@ const PASS: CustomItemDefinition = {
   description: "Taste another team's batter",
   price: 40,
   stock: 3,
+  limit: 1,
 };
 const PASS_ITEM: StoreItem = { id: "custom-1", name: "Taste-test pass", category: "custom", price: 40 };
 
@@ -77,13 +78,20 @@ describe("player Store", () => {
     render(<StoreTab />);
     fireEvent.click(screen.getByRole("button", { name: "Custom" }));
     expect(screen.getByText("Taste another team's batter")).toBeInTheDocument();
-    expect(screen.getByText("3 left")).toBeInTheDocument();
+    expect(screen.getByText("3 left · 1 per player")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Buy" }));
     expect(socket.emit).toHaveBeenCalledWith("purchaseItem", {
       gameid: "1001",
       username: "Mark",
       item: PASS_ITEM,
     });
+  });
+
+  it("shows when the player has bought their limit, even if they used it", () => {
+    setup({ customItems: [PASS], unlocks: { ingredients: [], designs: [], icing: false, custom: { "custom-1": 1 } } });
+    render(<StoreTab />);
+    fireEvent.click(screen.getByRole("button", { name: "Custom" }));
+    expect(screen.getByRole("button", { name: "Limit reached" })).toBeDisabled();
   });
 
   it("shows sold out and host-disabled custom items", () => {

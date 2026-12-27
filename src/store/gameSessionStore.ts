@@ -1,7 +1,6 @@
 import { create } from "zustand";
 import { DESIGN_PRICE, ICING_PRICE } from "../data/designSteps";
 import { EFFECTS_OFF_TEXT } from "../data/buffsDebuffs";
-import { DEFAULT_STOCK } from "../data/storeItems";
 import { restoreTarget } from "../session/restoreTarget";
 import {
   clearStoredSession,
@@ -42,11 +41,12 @@ import type {
   TriviaFeedback,
   ViewingEyeInfo,
 } from "../types/game";
+import { DEFAULT_GAME_MINUTES, defaultGameMinutes } from "../data/gameTime";
 import { hagglerPrice } from "../utils/hagglerPrice";
 import { recordServerTime, serverNow } from "../utils/serverClock";
 
 const DEFAULT_GAME_SETTINGS: GameSettings = {
-  gameTimeMinutes: 20,
+  gameTimeMinutes: DEFAULT_GAME_MINUTES,
   startingPoints: 100,
 };
 
@@ -104,6 +104,10 @@ interface GameSessionState extends ChallengeState, ChallengeActions {
   timeUp: boolean;
   // Buffs and debuffs are off; always the server's word, never worked out here.
   effectsLocked: boolean;
+  // Seconds of play until players can use debuffs; 0 once they can.
+  debuffsOpenIn: number;
+  // Safe from other players' debuffs until then, by the server's clock.
+  protectedUntil: number | null;
   // Frozen when the host ends the game.
   gameResults: GameResults | null;
   // session-restore: false while the host is disconnected (players see a banner).
@@ -200,6 +204,8 @@ function describeRefusedPurchase(reason: string, name: string): string {
   switch (reason) {
     case "soldOut":
       return `${name} is sold out.`;
+    case "limitReached":
+      return `You can't buy any more of ${name}.`;
     case "unavailable":
       return `${name} isn't available right now.`;
     case "notEnoughPoints":
@@ -230,6 +236,8 @@ const DEFAULT_SESSION_RESET = {
   gameEnded: false,
   timeUp: false,
   effectsLocked: false,
+  debuffsOpenIn: 0,
+  protectedUntil: null as number | null,
   gameResults: null,
   hostConnected: true,
   restoring: false,
@@ -260,8 +268,10 @@ const DEFAULT_SESSION_RESET = {
 };
 
 export const useGameSessionStore = create<GameSessionState>((set, get) => {
-  const canAfford = (price: number) =>
-    get().points >= hagglerPrice(price, get().activeBuffs.haggler, serverNow());
+  // Haggler covers everything but debuffs.
+  const canAfford = (price: number, category?: StoreItem["category"]) =>
+    get().points >=
+    (category === "debuff" ? price : hagglerPrice(price, get().activeBuffs.haggler, serverNow()));
 
   socket.on("roomUpdate", (payload: RoomUpdatePayload) => {
     set({
@@ -312,6 +322,7 @@ export const useGameSessionStore = create<GameSessionState>((set, get) => {
       timerState: { timeRemaining: payload.timeRemaining, isRunning: payload.isRunning },
       timeUp: payload.timeUp ?? false,
       effectsLocked: payload.effectsLocked ?? false,
+      debuffsOpenIn: payload.debuffsOpenIn ?? 0,
     });
   }
 
@@ -448,6 +459,8 @@ export const useGameSessionStore = create<GameSessionState>((set, get) => {
       },
       timeUp: snapshot.timer.timeUp ?? false,
       effectsLocked: snapshot.timer.effectsLocked ?? false,
+      debuffsOpenIn: snapshot.timer.debuffsOpenIn ?? 0,
+      protectedUntil: snapshot.self?.protectedUntil ?? null,
       playerPoints: snapshot.playerPoints,
       points: snapshot.self?.points ?? 0,
       inventory: snapshot.self?.inventory ?? [],
@@ -600,7 +613,9 @@ export const useGameSessionStore = create<GameSessionState>((set, get) => {
       debuff: StoreItem;
       outcome: "applied" | "blocked" | "reflected";
       expiresAt: number | null;
+      protectedUntil?: number | null;
     }) => {
+      if (payload.protectedUntil !== undefined) set({ protectedUntil: payload.protectedUntil });
       // 'blocked' means no effect landed on this player — the gameEvent
       // notification covers it, there's no active-effect state to add.
       // Instant debuffs (steal-points, steal-item) have no expiresAt — they
@@ -646,8 +661,11 @@ export const useGameSessionStore = create<GameSessionState>((set, get) => {
     },
     clearUsernameTaken: () => set({ usernameTaken: false }),
     updateRecipeSelection: (recipe) => {
-      const { gameid, gameSettings } = get();
-      set({ selectedRecipe: recipe, recipeCount: recipe.length });
+      const { gameid, selectedRecipe, gameSettings: current } = get();
+      // A time the host typed is kept; the old recipe's own time isn't.
+      const isDefaultTime = [DEFAULT_GAME_MINUTES, defaultGameMinutes(selectedRecipe)].includes(current.gameTimeMinutes);
+      const gameSettings = isDefaultTime ? { ...current, gameTimeMinutes: defaultGameMinutes(recipe) } : current;
+      set({ selectedRecipe: recipe, recipeCount: recipe.length, gameSettings });
       socket.emit("updateLobbySelection", { gameid, recipe, gameSettings });
     },
     updateGameSettings: (settings) => {
@@ -690,8 +708,9 @@ export const useGameSessionStore = create<GameSessionState>((set, get) => {
     },
     purchaseItem: (item) => {
       const { gameid, username, storeQuantities, storeConfig } = get();
-      const stock = storeQuantities[item.id] ?? DEFAULT_STOCK;
-      if (!canAfford(item.price) || stock <= 0) return;
+      // Only custom items run out.
+      const soldOut = item.category === "custom" && storeQuantities[item.id] === 0;
+      if (!canAfford(item.price, item.category) || soldOut) return;
       if (storeConfig[item.id]?.enabled === false) return;
       socket.emit("purchaseItem", { gameid, username, item });
     },

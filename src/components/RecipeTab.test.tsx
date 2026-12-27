@@ -1,6 +1,6 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { ActiveEffect, GameType, RecipeOption } from "../types/game";
+import type { ActiveEffect, GameType, RecipeOption, StoreItem } from "../types/game";
 
 const { purchaseIcingMock, storeState } = vi.hoisted(() => ({
   purchaseIcingMock: vi.fn(),
@@ -9,6 +9,7 @@ const { purchaseIcingMock, storeState } = vi.hoisted(() => ({
     selectedRecipe: [{ id: "cosmopolitan", name: "Cosmopolitan" }] as RecipeOption[],
     unlocks: { ingredients: [] as string[], designs: [] as string[], icing: false },
     points: 100,
+    inventory: [] as StoreItem[],
     activeBuffs: {} as Record<string, ActiveEffect>,
     activeDebuffs: {} as Record<string, ActiveEffect>,
   },
@@ -33,6 +34,7 @@ describe("RecipeTab", () => {
     storeState.selectedRecipe = [{ id: "cosmopolitan", name: "Cosmopolitan" }];
     storeState.unlocks = { ingredients: [], designs: [], icing: false };
     storeState.points = 100;
+    storeState.inventory = [];
     storeState.activeBuffs = {};
     storeState.activeDebuffs = {};
   });
@@ -55,6 +57,37 @@ describe("RecipeTab", () => {
     expect(screen.getByText("1 oz")).toBeInTheDocument();
     expect(screen.getByText("¾ oz")).toBeInTheDocument();
     expect(screen.getByText("½ oz fresh")).toBeInTheDocument();
+  });
+
+  it.each(["small-bowl", "medium-bowl", "large-bowl"])("ticks off the Yule Log's equipment as it's bought (%s)", (bowl) => {
+    const tool = (id: string): StoreItem => ({ id, name: id, category: "tool", price: 10 });
+    storeState.selectedRecipe = [{ id: "yule-log", name: "Yule Log" }];
+    storeState.inventory = [tool(bowl), tool("whisk")];
+    render(<RecipeTab />);
+    const list = screen.getByRole("list", { name: "Equipment you need" });
+    const rows = within(list).getAllByRole("listitem");
+    expect(rows.map((row) => within(row).queryByTitle("Bought") !== null)).toEqual([true, true, false]);
+    expect(rows.map((row) => row.textContent)).toEqual([
+      expect.stringContaining("Bowl (any size)"),
+      expect.stringContaining("Whisk"),
+      expect.stringContaining("Baking Pan"),
+    ]);
+    expect(screen.queryByText(/Recipe complete/)).not.toBeInTheDocument();
+  });
+
+  it("shows no equipment list for a recipe without one, or during Solar Flare", () => {
+    const { unmount } = render(<RecipeTab />);
+    expect(screen.queryByText("Equipment you need")).not.toBeInTheDocument();
+    unmount();
+    storeState.selectedRecipe = [{ id: "yule-log", name: "Yule Log" }];
+    storeState.activeDebuffs = {
+      "solar-flare": {
+        item: { id: "solar-flare", name: "Solar Flare", category: "debuff", price: 130 },
+        expiresAt: Date.now() + 60_000,
+      },
+    };
+    render(<RecipeTab />);
+    expect(screen.queryByText("Equipment you need")).not.toBeInTheDocument();
   });
 
   it("reflects collected ingredients in the progress counter", () => {

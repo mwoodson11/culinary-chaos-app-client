@@ -14,7 +14,7 @@ describe("assetUrl", () => {
     vi.stubEnv("BASE_URL", "/some-repo/");
     expect(assetUrl("/challenge-images/dessert.svg")).toBe("/some-repo/challenge-images/dessert.svg");
     expect(getItemImage("eggs")).toBe("/some-repo/item-images/eggs.jpg");
-    expect(getItemImage("stand-mixer")).toBeUndefined();
+    expect(getItemImage("baking-pan")).toBeUndefined();
     expect(getRecipeImage("baking", "yule-log")).toBe("/some-repo/recipe-images/yule-log.jpg");
     expect(getRecipeImage("baking", "unknown")).toBe("/some-repo/recipe-images/placeholder.svg");
   });

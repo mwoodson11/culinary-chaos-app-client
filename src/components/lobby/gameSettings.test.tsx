@@ -193,7 +193,7 @@ describe("Game settings dialog — store items", () => {
 
   it("shows each group's item count", () => {
     render(<GameSettingsDialog open onClose={() => {}} />);
-    expect(screen.getByRole("button", { name: /Tools.*9 items/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Tools.*10 items/ })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Custom Items.*0 items/ })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Ingredients.*[0-9]+ items/ })).toBeInTheDocument();
   });
@@ -201,13 +201,13 @@ describe("Game settings dialog — store items", () => {
   it("saves a disabled tool and a repriced ingredient, and nothing for untouched items", () => {
     render(<GameSettingsDialog open onClose={() => {}} />);
     openGroup(/Tools/);
-    fireEvent.click(screen.getByRole("switch", { name: "Stand Mixer available" }));
+    fireEvent.click(screen.getByRole("switch", { name: "Large Bowl available" }));
     openGroup(/Ingredients/);
     fireEvent.change(screen.getByLabelText("Flour price"), { target: { value: "25" } });
     fireEvent.change(screen.getByLabelText("Sugar price"), { target: { value: "15" } });
     fireEvent.click(screen.getByRole("button", { name: "Save settings" }));
     expect(lastLobbySync()).toMatchObject({
-      gameSettings: { storeConfig: { "stand-mixer": { enabled: false }, flour: { price: 25 } }, customItems: [] },
+      gameSettings: { storeConfig: { "large-bowl": { enabled: false }, flour: { price: 25 } }, customItems: [] },
     });
     expect((lastLobbySync() as { gameSettings: { storeConfig: object } }).gameSettings.storeConfig).not.toHaveProperty("sugar");
   });
@@ -228,20 +228,22 @@ describe("Game settings dialog — store items", () => {
     fireEvent.change(screen.getByLabelText("Custom item 1: What the holder gets"), { target: { value: "Taste a batter" } });
     fireEvent.change(screen.getByLabelText("Custom item 1: Price"), { target: { value: "40" } });
     fireEvent.change(screen.getByLabelText("Custom item 1: Quantity"), { target: { value: "3" } });
+    expect(screen.getByLabelText("Custom item 1: Limit per player")).toHaveValue("1");
+    fireEvent.change(screen.getByLabelText("Custom item 1: Limit per player"), { target: { value: "2" } });
     fireEvent.click(screen.getByRole("button", { name: "Save settings" }));
     const saved = lastLobbySync() as { gameSettings: { customItems: { id: string }[] } };
     expect(saved.gameSettings.customItems).toEqual([
-      expect.objectContaining({ name: "Taste-test pass", description: "Taste a batter", price: 40, stock: 3 }),
+      expect.objectContaining({ name: "Taste-test pass", description: "Taste a batter", price: 40, stock: 3, limit: 2 }),
     ]);
     expect(saved.gameSettings.customItems[0].id).toMatch(/^custom-[a-z0-9-]+$/);
   });
 
-  it("an invalid custom quantity blocks Save", () => {
+  it.each(["Quantity", "Limit per player"])("an invalid custom %s blocks Save", (field) => {
     render(<GameSettingsDialog open onClose={() => {}} />);
     openGroup(/Custom Items/);
     fireEvent.click(screen.getByRole("button", { name: "Add item" }));
     fireEvent.change(screen.getByLabelText("Custom item 1: Name"), { target: { value: "Pass" } });
-    fireEvent.change(screen.getByLabelText("Custom item 1: Quantity"), { target: { value: "0" } });
+    fireEvent.change(screen.getByLabelText(`Custom item 1: ${field}`), { target: { value: "0" } });
     expect(screen.getByText("1 to 99")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Save settings" })).toBeDisabled();
   });
@@ -252,7 +254,7 @@ describe("Game settings dialog — store items", () => {
         gameTimeMinutes: 15,
         startingPoints: 100,
         storeConfig: { whisk: { enabled: false } },
-        customItems: [{ id: "custom-1", name: "Pass", description: "", price: 10, stock: 2 }],
+        customItems: [{ id: "custom-1", name: "Pass", description: "", price: 10, stock: 2, limit: 1 }],
       },
     });
     render(<GameSettingsDialog open onClose={() => {}} />);

@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { ActiveEffect, GameType, RecipeOption, StoreItemConfig } from "../types/game";
+import type { ActiveEffect, GameType, RecipeOption, StoreItem, StoreItemConfig } from "../types/game";
 
 const { purchaseItemMock, requestStoreStateMock, storeState } = vi.hoisted(() => ({
   purchaseItemMock: vi.fn(),
@@ -13,6 +13,8 @@ const { purchaseItemMock, requestStoreStateMock, storeState } = vi.hoisted(() =>
     storeConfig: {} as Record<string, StoreItemConfig>,
     customItems: [],
     effectsLocked: false,
+    debuffsOpenIn: 0,
+    inventory: [] as StoreItem[],
     unlocks: { ingredients: [] as string[], designs: [] as string[], icing: false },
     activeBuffs: {} as Record<string, ActiveEffect>,
     activeDebuffs: {} as Record<string, ActiveEffect>,
@@ -42,6 +44,8 @@ function switchToTab(label: string) {
   fireEvent.click(screen.getByRole("button", { name: label }));
 }
 
+const cardOf = (name: string) => screen.getByText(name).closest(".MuiCard-root") as HTMLElement;
+
 describe("StoreTab", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -51,6 +55,8 @@ describe("StoreTab", () => {
     storeState.storeQuantities = {};
     storeState.storeConfig = {};
     storeState.effectsLocked = false;
+    storeState.debuffsOpenIn = 0;
+    storeState.inventory = [];
     storeState.unlocks = { ingredients: [], designs: [], icing: false };
     storeState.activeBuffs = {};
     storeState.activeDebuffs = {};
@@ -75,7 +81,7 @@ describe("StoreTab", () => {
     switchToTab("Tools");
 
     expect(screen.getByText("Whisk")).toBeInTheDocument();
-    expect(screen.getByText("Stand Mixer")).toBeInTheDocument();
+    expect(screen.queryByText("Stand Mixer")).not.toBeInTheDocument();
     expect(screen.queryByText("Vodka")).not.toBeInTheDocument();
   });
 
@@ -150,24 +156,62 @@ describe("StoreTab", () => {
     expect(screen.getAllByRole("button", { name: "Buy" })[0]).toBeEnabled();
   });
 
-  it("shows a low, tool-specific default stock (Rolling Pin: 1) rather than the flat default", () => {
-    render(<StoreTab />);
-    switchToTab("Tools");
-
-    expect(screen.getByText("Rolling Pin")).toBeInTheDocument();
-    expect(screen.getByText("1 left")).toBeInTheDocument();
-  });
-
-  it("Rolling Pin shows Sold Out once its single unit of stock is gone", () => {
+  it("shows no stock count for tools, which never run out", () => {
     storeState.storeQuantities = { "rolling-pin": 0 };
     render(<StoreTab />);
     switchToTab("Tools");
+    expect(screen.queryByText(/left/)).not.toBeInTheDocument();
+    expect(screen.queryByText("Sold Out")).not.toBeInTheDocument();
+  });
 
-    const rollingPinCard = screen.getByText("Rolling Pin").closest(".MuiCard-root");
-    expect(rollingPinCard).not.toBeNull();
-    expect(
-      rollingPinCard?.querySelector("button:disabled")?.textContent,
-    ).toBe("Sold Out");
+  it("shows a tool the player has as Owned", () => {
+    storeState.inventory = [{ id: "whisk", name: "Whisk", category: "tool", price: 15 }];
+    render(<StoreTab />);
+    switchToTab("Tools");
+    expect(within(cardOf("Whisk")).getByRole("button", { name: "Owned" })).toBeDisabled();
+    expect(within(cardOf("Rolling Pin")).getByRole("button", { name: "Buy" })).toBeEnabled();
+  });
+
+  it("sells one bowl per player, of any size", () => {
+    const { rerender } = render(<StoreTab />);
+    switchToTab("Tools");
+    for (const [name, price] of [["Small Bowl", 10], ["Medium Bowl", 20], ["Large Bowl", 35]]) {
+      expect(cardOf(String(name)).textContent).toContain(`${price} pts`);
+    }
+    storeState.inventory = [{ id: "medium-bowl", name: "Medium Bowl", category: "tool", price: 20 }];
+    rerender(<StoreTab />);
+    expect(within(cardOf("Medium Bowl")).getByRole("button", { name: "Owned" })).toBeDisabled();
+    for (const name of ["Small Bowl", "Large Bowl"]) {
+      expect(within(cardOf(name)).getByRole("button", { name: "One per player" })).toBeDisabled();
+    }
+  });
+
+  it("says when debuffs open, but still sells them", () => {
+    storeState.points = 1000;
+    storeState.debuffsOpenIn = 360;
+    const { rerender } = render(<StoreTab />);
+    switchToTab("Buffs");
+    expect(screen.queryByText(/They open in/)).not.toBeInTheDocument();
+    switchToTab("Debuffs");
+    expect(screen.getByText("Debuffs can't be used yet. They open in 6:00.")).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "Buy" })[0]).toBeEnabled();
+    storeState.debuffsOpenIn = 0;
+    rerender(<StoreTab />);
+    expect(screen.queryByText(/They open in/)).not.toBeInTheDocument();
+  });
+
+  it("keeps debuffs at full price with Haggler", () => {
+    storeState.points = 60;
+    storeState.activeBuffs = {
+      haggler: { item: { id: "haggler", name: "Haggler", category: "buff", price: 100 }, expiresAt: Date.now() + 60_000 },
+    };
+    render(<StoreTab />);
+    switchToTab("Debuffs");
+    expect(cardOf("Store Closed").textContent).toContain("70 pts");
+    expect(within(cardOf("Store Closed")).getByRole("button", { name: "Buy" })).toBeDisabled();
+    expect(within(cardOf("Viewing Eye")).getByRole("button", { name: "Buy" })).toBeEnabled();
+    switchToTab("Buffs");
+    expect(within(cardOf("Debuff Cleanse")).getByRole("button", { name: "Buy" })).toBeEnabled();
   });
 
   it("shows a host-disabled item as Unavailable with its Buy action disabled", () => {

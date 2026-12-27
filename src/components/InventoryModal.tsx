@@ -21,7 +21,7 @@ import {
   Typography,
 } from "@mui/material";
 import { useEffect, useState, type ReactElement, type ReactNode } from "react";
-import { EFFECTS_OFF_TEXT, getBuffDebuffDefinition } from "../data/buffsDebuffs";
+import { EFFECTS_OFF_TEXT, debuffsOpenText, getBuffDebuffDefinition } from "../data/buffsDebuffs";
 import { useGameSessionStore } from "../store/gameSessionStore";
 import type { StoreItem } from "../types/game";
 
@@ -88,6 +88,7 @@ export default function InventoryModal({ open, onClose }: InventoryModalProps) {
   const players = useGameSessionStore((state) => state.players);
   const username = useGameSessionStore((state) => state.username);
   const effectsLocked = useGameSessionStore((state) => state.effectsLocked);
+  const debuffsOpenIn = useGameSessionStore((state) => state.debuffsOpenIn);
   const consumeBuff = useGameSessionStore((state) => state.useItem);
   const applyDebuff = useGameSessionStore((state) => state.applyDebuff);
   const spendCustomItem = useGameSessionStore((state) => state.useCustomItem);
@@ -118,7 +119,8 @@ export default function InventoryModal({ open, onClose }: InventoryModalProps) {
           <CloseIcon fontSize="small" />
         </IconButton>
       </DialogTitle>
-      <DialogContent dividers>
+      {/* Focusable so the keyboard can scroll it when every button is off. */}
+      <DialogContent dividers tabIndex={0} role="region" aria-label="Your items">
         {effectsLocked && (
           <Alert severity="info" sx={{ mb: 2 }}>
             {EFFECTS_OFF_TEXT}
@@ -157,6 +159,11 @@ export default function InventoryModal({ open, onClose }: InventoryModalProps) {
         <Typography variant="overline" color="error.main" fontWeight={700}>
           Debuffs — hinder rivals
         </Typography>
+        {!effectsLocked && debuffsOpenIn > 0 && (
+          <Alert severity="info" sx={{ mb: 1 }}>
+            {debuffsOpenText(debuffsOpenIn)}
+          </Alert>
+        )}
         {debuffs.length === 0 && (
           <Typography variant="body2" color="text.secondary">
             No debuffs yet.
@@ -172,7 +179,7 @@ export default function InventoryModal({ open, onClose }: InventoryModalProps) {
                   size="small"
                   variant="contained"
                   color="error"
-                  disabled={effectsLocked || otherPlayers.length === 0}
+                  disabled={effectsLocked || debuffsOpenIn > 0 || otherPlayers.length === 0}
                   onClick={(event) =>
                     setTargetMenu({ anchorEl: event.currentTarget, item: aggregated.item })
                   }

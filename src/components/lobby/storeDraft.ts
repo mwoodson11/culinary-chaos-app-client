@@ -6,6 +6,7 @@ import { isValidStorePrice } from "../../utils/effectiveStoreItem";
 export const MAX_CUSTOM_ITEMS = 10;
 export const MAX_CUSTOM_NAME = 40;
 export const MAX_CUSTOM_DESCRIPTION = 100;
+// Also the most a limit per player can be.
 const MAX_CUSTOM_STOCK = 99;
 
 // Per built-in item: on/off and the price as typed (strings so the field can
@@ -22,6 +23,7 @@ export interface CustomItemDraft {
   description: string;
   price: string;
   stock: string;
+  limit: string;
   enabled: boolean;
 }
 
@@ -38,7 +40,7 @@ function newCustomId(): string {
 
 export function newCustomItem(): CustomItemDraft {
   const key = nextKey++;
-  return { key, id: newCustomId(), name: "", description: "", price: "50", stock: "1", enabled: true };
+  return { key, id: newCustomId(), name: "", description: "", price: "50", stock: "1", limit: "1", enabled: true };
 }
 
 export function itemDraftFor(item: StoreItem, draft: StoreDraft): ItemDraft {
@@ -62,6 +64,7 @@ export function fromSettings(
     description: item.description,
     price: String(item.price),
     stock: String(item.stock),
+    limit: String(item.limit),
     enabled: config?.[item.id]?.enabled !== false,
   }));
   return { items, custom };
@@ -84,7 +87,8 @@ export function isCustomItemValid(item: CustomItemDraft): boolean {
     isCustomNameValid(item.name) &&
     item.description.trim().length <= MAX_CUSTOM_DESCRIPTION &&
     isValidStorePrice(item.price) &&
-    isCustomStockValid(item.stock)
+    isCustomStockValid(item.stock) &&
+    isCustomStockValid(item.limit)
   );
 }
 
@@ -120,6 +124,7 @@ export function toSettings(
       description: item.description.trim(),
       price: Number(item.price),
       stock: Number(item.stock),
+      limit: Number(item.limit),
     };
   });
   return { storeConfig, customItems };

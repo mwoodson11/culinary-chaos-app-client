@@ -3,7 +3,7 @@ import { ITEM_IMAGES } from "./itemImages";
 import { RECIPE_INGREDIENTS } from "./recipeIngredients";
 import { RECIPE_OPTIONS } from "./recipes";
 import { RECIPE_STEPS } from "./recipeSteps";
-import { getDefaultStock, getToolsForGameType } from "./storeItems";
+import { getToolsForGameType } from "./storeItems";
 
 const PUBLIC_FILES = Object.keys(import.meta.glob("/public/**/*.{svg,png,jpg,webp}"));
 
@@ -33,7 +33,7 @@ describe("recipe data", () => {
 
   it("gives the Yule Log's temperature, pan size, and times", () => {
     const steps = RECIPE_STEPS["yule-log"]!.join(" ");
-    for (const detail of ["400°F (200°C)", "10×15-inch", "about 10 minutes", "15–20 minutes", "Chill for 5 minutes", "chill for 10 minutes"]) {
+    for (const detail of ["400°F (200°C)", "10×15-inch", "5–10 minutes by hand", "3–5 minutes by hand", "about 10 minutes", "15–20 minutes", "Chill for 5 minutes", "chill for 10 minutes"]) {
       expect(steps).toContain(detail);
     }
   });
@@ -50,15 +50,24 @@ describe("recipe data", () => {
   });
 
   it("offers the extra tools in the Baking Game only", () => {
-    const baking = getToolsForGameType("baking");
-    expect(baking).toHaveLength(9);
-    expect(getToolsForGameType("design")).toHaveLength(5);
+    const list = (gameType: "baking" | "design") =>
+      getToolsForGameType(gameType).map((tool) => [tool.id, tool.price]);
     // Matches the server's TOOL_CATALOG.
-    expect(baking.slice(5).map((tool) => [tool.id, tool.price, getDefaultStock(tool)])).toEqual([
-      ["baking-pan", 15, 10],
-      ["parchment-paper", 5, 10],
-      ["sieve", 10, 10],
-      ["kitchen-towel", 5, 10],
+    const shared = [
+      ["small-bowl", 10],
+      ["medium-bowl", 20],
+      ["large-bowl", 35],
+      ["whisk", 15],
+      ["rolling-pin", 15],
+      ["oven-mitts", 10],
+    ];
+    expect(list("design")).toEqual(shared);
+    expect(list("baking")).toEqual([
+      ...shared,
+      ["baking-pan", 20],
+      ["parchment-paper", 5],
+      ["sieve", 10],
+      ["kitchen-towel", 5],
     ]);
   });
 

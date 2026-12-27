@@ -23,6 +23,7 @@ import {
 import type { ReactElement } from "react";
 import { DESIGN_GAME_STEPS, ICING_PRICE, ICING_TYPES } from "../data/designSteps";
 import { getItemImage } from "../data/itemImages";
+import { RECIPE_EQUIPMENT } from "../data/recipeEquipment";
 import { RECIPE_STEPS } from "../data/recipeSteps";
 import { getRecipeImage } from "../data/recipes";
 import { useHagglerPrice } from "../hooks/useHagglerPrice";
@@ -41,12 +42,61 @@ const GAME_TYPE_ICON: Record<GameType, ReactElement> = {
   design: <PaletteIcon sx={{ fontSize: 56 }} color="primary" />,
 };
 
+interface ChecklistItemProps {
+  name: string;
+  detail?: string;
+  image?: string;
+  done: boolean;
+}
+
+function ChecklistItem({ name, detail, image, done }: ChecklistItemProps) {
+  return (
+    <ListItem
+      disableGutters
+      sx={{
+        mb: 1,
+        px: 1.5,
+        py: 1,
+        border: 1,
+        borderColor: done ? "success.main" : "divider",
+        borderRadius: 2,
+      }}
+    >
+      <ListItemIcon sx={{ minWidth: 36 }}>
+        {done ? (
+          <CheckCircleIcon color="success" titleAccess="Bought" />
+        ) : (
+          <RadioButtonUncheckedIcon color="disabled" />
+        )}
+      </ListItemIcon>
+      {image && (
+        <ListItemAvatar>
+          <Avatar variant="rounded" src={image} alt="" />
+        </ListItemAvatar>
+      )}
+      <ListItemText
+        primary={name}
+        secondary={detail}
+        slotProps={{
+          primary: {
+            sx: {
+              color: done ? "success.main" : "text.primary",
+              textDecoration: done ? "line-through" : "none",
+            },
+          },
+        }}
+      />
+    </ListItem>
+  );
+}
+
 export default function RecipeTab() {
   const gameType = useGameSessionStore((state) => state.gameType);
   const selectedRecipe = useGameSessionStore((state) => state.selectedRecipe);
   const collectedIngredients = useGameSessionStore(
     (state) => state.unlocks.ingredients,
   );
+  const inventory = useGameSessionStore((state) => state.inventory);
   const points = useGameSessionStore((state) => state.points);
   const icingUnlocked = useGameSessionStore((state) => state.unlocks.icing);
   const purchaseIcing = useGameSessionStore((state) => state.purchaseIcing);
@@ -63,6 +113,7 @@ export default function RecipeTab() {
       : formatRecipeNames(selectedRecipe) || "No recipe selected";
   const steps =
     gameType === "design" ? DESIGN_GAME_STEPS : RECIPE_STEPS[selectedRecipe[0]?.id ?? ""];
+  const equipment = RECIPE_EQUIPMENT[selectedRecipe[0]?.id ?? ""];
   const requiredIngredients = getRequiredIngredients(
     selectedRecipe.map((recipe) => recipe.id),
   );
@@ -128,6 +179,24 @@ export default function RecipeTab() {
         </Alert>
       )}
 
+      {equipment && (
+        <Box>
+          <Typography id="equipment-heading" variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+            Equipment you need
+          </Typography>
+          <List disablePadding aria-labelledby="equipment-heading">
+            {equipment.map(({ name, toolIds }) => (
+              <ChecklistItem
+                key={name}
+                name={name}
+                image={getItemImage(toolIds[0])}
+                done={inventory.some((item) => toolIds.includes(item.id))}
+              />
+            ))}
+          </List>
+        </Box>
+      )}
+
       {totalCount > 0 && (
         <Box>
           <Stack direction="row" justifyContent="space-between" sx={{ mb: 0.5 }}>
@@ -148,49 +217,15 @@ export default function RecipeTab() {
       )}
 
       <List disablePadding>
-        {requiredIngredients.map((ingredient) => {
-          const collected = collectedIngredients.includes(ingredient.id);
-          const image = getItemImage(ingredient.id);
-          return (
-            <ListItem
-              key={ingredient.id}
-              disableGutters
-              sx={{
-                mb: 1,
-                px: 1.5,
-                py: 1,
-                border: 1,
-                borderColor: collected ? "success.main" : "divider",
-                borderRadius: 2,
-              }}
-            >
-              <ListItemIcon sx={{ minWidth: 36 }}>
-                {collected ? (
-                  <CheckCircleIcon color="success" />
-                ) : (
-                  <RadioButtonUncheckedIcon color="disabled" />
-                )}
-              </ListItemIcon>
-              {image && (
-                <ListItemAvatar>
-                  <Avatar variant="rounded" src={image} alt="" />
-                </ListItemAvatar>
-              )}
-              <ListItemText
-                primary={ingredient.name}
-                secondary={ingredient.quantity}
-                slotProps={{
-                  primary: {
-                    sx: {
-                      color: collected ? "success.main" : "text.primary",
-                      textDecoration: collected ? "line-through" : "none",
-                    },
-                  },
-                }}
-              />
-            </ListItem>
-          );
-        })}
+        {requiredIngredients.map((ingredient) => (
+          <ChecklistItem
+            key={ingredient.id}
+            name={ingredient.name}
+            detail={ingredient.quantity}
+            image={getItemImage(ingredient.id)}
+            done={collectedIngredients.includes(ingredient.id)}
+          />
+        ))}
       </List>
 
       {steps && (

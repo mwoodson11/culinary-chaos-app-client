@@ -143,6 +143,16 @@ function CustomItemRow({
             slotProps={{ htmlInput: { inputMode: "numeric" } }}
             sx={{ flex: 1 }}
           />
+          <TextField
+            size="small"
+            label={`${label}Limit per player`}
+            value={item.limit}
+            onChange={(event) => onChange({ limit: event.target.value.replace(/[^0-9.-]/g, "") })}
+            error={!isCustomStockValid(item.limit)}
+            helperText={!isCustomStockValid(item.limit) ? "1 to 99" : undefined}
+            slotProps={{ htmlInput: { inputMode: "numeric" } }}
+            sx={{ flex: 1 }}
+          />
         </Stack>
       </Stack>
     </Paper>

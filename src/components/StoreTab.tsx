@@ -16,9 +16,9 @@ import {
   alpha,
 } from "@mui/material";
 import { useEffect, useState, type ComponentType, type ReactElement } from "react";
-import { BUFF_DEFINITIONS, DEBUFF_DEFINITIONS, EFFECTS_OFF_TEXT, toStoreItem } from "../data/buffsDebuffs";
+import { BUFF_DEFINITIONS, DEBUFF_DEFINITIONS, EFFECTS_OFF_TEXT, debuffsOpenText, toStoreItem } from "../data/buffsDebuffs";
 import { getItemImage } from "../data/itemImages";
-import { INGREDIENT_PRICE, getDefaultStock, getToolsForGameType } from "../data/storeItems";
+import { BOWL_IDS, INGREDIENT_PRICE, getToolsForGameType } from "../data/storeItems";
 import { useHagglerPrice } from "../hooks/useHagglerPrice";
 import { useNow } from "../hooks/useNow";
 import { useGameSessionStore } from "../store/gameSessionStore";
@@ -37,13 +37,12 @@ const CATEGORY_TABS: { value: StoreItemCategory; label: string }[] = [
   { value: "custom", label: "Custom" },
 ];
 
-// Ingredients, buffs, and debuffs never run out.
-const isStocked = (category: StoreItemCategory) => category === "tool" || category === "custom";
-
 const isEffect = (category: StoreItemCategory) => category === "buff" || category === "debuff";
 
 interface ListEntry {
   item: StoreItem;
+  // Custom items only: the most one player can buy.
+  limit?: number;
   icon: ReactElement;
   description?: string;
   durationLabel?: string | null;
@@ -62,25 +61,36 @@ interface StoreListCardProps {
   enabled: boolean;
 }
 
-function buyButtonLabel(enabled: boolean, outOfStock: boolean, alreadyCollected: boolean): string {
+// Why this player can't buy (another of) this item, or null.
+function useOwnedLabel(item: StoreItem, limit: number | undefined): string | null {
+  const unlocks = useGameSessionStore((state) => state.unlocks);
+  const inventory = useGameSessionStore((state) => state.inventory);
+  if (item.category === "ingredient") return unlocks.ingredients.includes(item.id) ? "Owned" : null;
+  if (item.category === "tool") {
+    const owns = (id: string) => inventory.some((owned) => owned.id === id);
+    if (owns(item.id)) return "Owned";
+    return BOWL_IDS.includes(item.id) && BOWL_IDS.some(owns) ? "One per player" : null;
+  }
+  if (limit === undefined) return null;
+  return (unlocks.custom?.[item.id] ?? 0) >= limit ? "Limit reached" : null;
+}
+
+function buyButtonLabel(enabled: boolean, outOfStock: boolean, ownedLabel: string | null): string {
+  if (ownedLabel) return ownedLabel;
   if (!enabled) return "Unavailable";
-  if (outOfStock) return "Sold Out";
-  if (alreadyCollected) return "Owned";
-  return "Buy";
+  return outOfStock ? "Sold Out" : "Buy";
 }
 
 function StoreListCard({ entry, stock, enabled }: StoreListCardProps) {
-  const { item, icon, description, durationLabel } = entry;
+  const { item, icon, description, durationLabel, limit } = entry;
   const points = useGameSessionStore((state) => state.points);
-  const collected = useGameSessionStore((state) =>
-    state.unlocks.ingredients.includes(item.id),
-  );
+  const ownedLabel = useOwnedLabel(item, limit);
   const purchaseItem = useGameSessionStore((state) => state.purchaseItem);
-  const price = useHagglerPrice()(item.price);
+  const discounted = useHagglerPrice()(item.price);
+  const price = item.category === "debuff" ? item.price : discounted;
 
   const outOfStock = stock <= 0;
-  const alreadyCollected = item.category === "ingredient" && collected;
-  const disabled = !enabled || outOfStock || points < price || alreadyCollected;
+  const disabled = !enabled || outOfStock || points < price || ownedLabel !== null;
   const accent = categoryAccent(item.category);
   const image = getItemImage(item.id);
 
@@ -120,13 +130,13 @@ function StoreListCard({ entry, stock, enabled }: StoreListCardProps) {
               {durationLabel ? ` (${durationLabel})` : ""}
             </Typography>
           )}
-          {isStocked(item.category) && !outOfStock && (
+          {limit !== undefined && !outOfStock && (
             <Typography
               variant="caption"
               color={stock <= 2 ? "error.main" : "text.secondary"}
               sx={{ display: "block", mt: 0.5 }}
             >
-              {stock} left
+              {stock} left · {limit} per player
             </Typography>
           )}
           <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mt: 1.5 }}>
@@ -140,7 +150,7 @@ function StoreListCard({ entry, stock, enabled }: StoreListCardProps) {
               disabled={disabled}
               onClick={() => purchaseItem(item)}
             >
-              {buyButtonLabel(enabled, outOfStock, alreadyCollected)}
+              {buyButtonLabel(enabled, outOfStock, ownedLabel)}
             </Button>
           </Stack>
         </Box>
@@ -171,6 +181,7 @@ export default function StoreTab() {
   const requestStoreState = useGameSessionStore((state) => state.requestStoreState);
   const customItems = useGameSessionStore((state) => state.customItems);
   const effectsLocked = useGameSessionStore((state) => state.effectsLocked);
+  const debuffsOpenIn = useGameSessionStore((state) => state.debuffsOpenIn);
   const [category, setCategory] = useState<StoreItemCategory>("ingredient");
   const now = useNow();
 
@@ -206,6 +217,7 @@ export default function StoreTab() {
 
   const customEntries: ListEntry[] = customItems.map((definition) => ({
     item: { id: definition.id, name: definition.name, category: "custom", price: definition.price },
+    limit: definition.limit,
     icon: <LocalOfferIcon />,
     description: definition.description || undefined,
   }));
@@ -220,12 +232,11 @@ export default function StoreTab() {
   const tabs = CATEGORY_TABS.filter((tab) => tab.value !== "custom" || customEntries.length > 0);
   // Fall back if the Custom tab was showing and its items went away.
   const visibleEntries = entriesByCategory[tabs.some((tab) => tab.value === category) ? category : "ingredient"];
-  const stockOf = (item: StoreItem) => {
-    if (item.category === "custom") {
-      return storeQuantities[item.id] ?? customItems.find((c) => c.id === item.id)?.stock ?? 0;
-    }
-    return isStocked(item.category) ? (storeQuantities[item.id] ?? getDefaultStock(item)) : Infinity;
-  };
+  // Only custom items run out.
+  const stockOf = (item: StoreItem) =>
+    item.category === "custom"
+      ? (storeQuantities[item.id] ?? customItems.find((c) => c.id === item.id)?.stock ?? 0)
+      : Infinity;
 
   return (
     <Stack spacing={2} sx={{ textAlign: "left" }}>
@@ -266,6 +277,9 @@ export default function StoreTab() {
       ) : (
         <Stack spacing={1.5}>
           {effectsLocked && isEffect(category) && <Alert severity="info">{EFFECTS_OFF_TEXT}</Alert>}
+          {!effectsLocked && debuffsOpenIn > 0 && category === "debuff" && (
+            <Alert severity="info">{debuffsOpenText(debuffsOpenIn)}</Alert>
+          )}
           {visibleEntries.length === 0 && (
             <Typography variant="body2" color="text.secondary">
               Nothing here yet.

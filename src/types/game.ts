@@ -56,6 +56,8 @@ export interface TimerPayload extends TimerState {
   timeUp?: boolean;
   // Buffs and debuffs are off (final-minutes spec).
   effectsLocked?: boolean;
+  // Seconds of play until players can use debuffs; 0 once they can.
+  debuffsOpenIn?: number;
   // The server's clock when it sent this (countdowns spec).
   serverTime?: number;
 }
@@ -93,6 +95,8 @@ export interface PlayerUnlocks {
   ingredients: string[];
   designs: string[];
   icing: boolean;
+  // Custom item id -> how many this player has bought, used or not.
+  custom?: Record<string, number>;
 }
 
 export type StoreItemCategory = "ingredient" | "tool" | "buff" | "debuff" | "custom";
@@ -105,6 +109,8 @@ export interface CustomItemDefinition {
   description: string;
   price: number;
   stock: number;
+  // Most one player can buy.
+  limit: number;
 }
 
 export interface HeldCustomItem {
@@ -197,6 +203,7 @@ export interface RejoinSnapshot {
     unlocks: PlayerUnlocks;
     activeBuffs: Record<string, ActiveEffect>;
     activeDebuffs: Record<string, ActiveEffect>;
+    protectedUntil?: number | null;
   } | null;
 }
 

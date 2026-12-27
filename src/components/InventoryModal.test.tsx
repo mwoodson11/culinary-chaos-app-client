@@ -10,6 +10,7 @@ const { useItemMock, applyDebuffMock, storeState } = vi.hoisted(() => ({
     players: ["John", "Mark", "Sam"] as string[],
     username: "John" as string | null,
     effectsLocked: false,
+    debuffsOpenIn: 0,
   },
 }));
 
@@ -42,6 +43,20 @@ describe("InventoryModal", () => {
     storeState.players = ["John", "Mark", "Sam"];
     storeState.username = "John";
     storeState.effectsLocked = false;
+    storeState.debuffsOpenIn = 0;
+  });
+
+  it("holds debuffs back until they open, but not buffs", () => {
+    storeState.inventory = [DOUBLE_POINTS, FREEZE];
+    storeState.debuffsOpenIn = 65;
+    const { rerender } = render(<InventoryModal open onClose={vi.fn()} />);
+    expect(screen.getByText("Debuffs can't be used yet. They open in 1:05.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Use on…" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Use" })).toBeEnabled();
+    storeState.debuffsOpenIn = 0;
+    rerender(<InventoryModal open onClose={vi.fn()} />);
+    expect(screen.queryByText(/They open in/)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Use on…" })).toBeEnabled();
   });
 
   it("shows empty-state text when there are no buffs, debuffs, or tools", () => {

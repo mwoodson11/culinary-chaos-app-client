@@ -11,6 +11,7 @@ import VisibilityIcon from "@mui/icons-material/Visibility";
 import WbSunnyIcon from "@mui/icons-material/WbSunny";
 import type { ComponentType } from "react";
 import type { StoreItem } from "../types/game";
+import { formatClock } from "../utils/formatClock";
 
 export interface BuffDebuffDefinition {
   id: string;
@@ -27,14 +28,19 @@ export interface BuffDebuffDefinition {
 export const EFFECTS_OFF_MINUTES = 5;
 export const EFFECTS_OFF_TEXT = `Buffs and debuffs are off for the final ${EFFECTS_OFF_MINUTES} minutes.`;
 
+// secondsLeft: the server's debuffsOpenIn (sabotage-limits spec).
+export function debuffsOpenText(secondsLeft: number): string {
+  return `Debuffs can't be used yet. They open in ${formatClock(secondsLeft)}.`;
+}
+
 export const BUFF_DEFINITIONS: BuffDebuffDefinition[] = [
   {
     id: "double-points",
     name: "Double Points",
-    description: "Doubles all points you earn for 2 minutes.",
+    description: "Doubles all points you earn for 3 minutes. Stolen points aren't doubled.",
     price: 150,
     category: "buff",
-    durationLabel: "2 min",
+    durationLabel: "3 min",
     icon: TrendingUpIcon,
   },
   {
@@ -67,7 +73,7 @@ export const BUFF_DEFINITIONS: BuffDebuffDefinition[] = [
   {
     id: "haggler",
     name: "Haggler",
-    description: "Discounts all store purchases by 25% for 3 minutes.",
+    description: "25% off everything except debuffs for 3 minutes.",
     price: 100,
     category: "buff",
     durationLabel: "3 min",
@@ -88,7 +94,7 @@ export const DEBUFF_DEFINITIONS: BuffDebuffDefinition[] = [
   {
     id: "steal-points",
     name: "Steal Points",
-    description: "Randomly steal 25–200 points from target.",
+    description: "Steal 25–100 points at random. Always leaves the target at least 50.",
     price: 100,
     category: "debuff",
     durationLabel: null,
@@ -97,7 +103,7 @@ export const DEBUFF_DEFINITIONS: BuffDebuffDefinition[] = [
   {
     id: "steal-item",
     name: "Steal Item",
-    description: "Steal a random item from target's inventory.",
+    description: "Steal a random buff, debuff, or custom item. Never ingredients or tools.",
     price: 120,
     category: "debuff",
     durationLabel: null,
@@ -107,7 +113,7 @@ export const DEBUFF_DEFINITIONS: BuffDebuffDefinition[] = [
     id: "store-closed",
     name: "Store Closed",
     description: "Target cannot access the store for 1 minute.",
-    price: 100,
+    price: 70,
     category: "debuff",
     durationLabel: "1 min",
     icon: StorefrontIcon,
@@ -125,7 +131,7 @@ export const DEBUFF_DEFINITIONS: BuffDebuffDefinition[] = [
     id: "viewing-eye",
     name: "Viewing Eye",
     description: "Shows you a snapshot of another player's points and items for 2 minutes.",
-    price: 150,
+    price: 60,
     category: "debuff",
     durationLabel: "2 min",
     icon: VisibilityIcon,
