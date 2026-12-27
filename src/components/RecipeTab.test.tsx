@@ -229,12 +229,12 @@ describe("RecipeTab", () => {
   });
 
   describe("steps", () => {
-    const OVEN = /Heat the oven to 350°F/;
+    const OVEN = /Heat the oven to 400°F/;
 
     it("shows a baking recipe's steps when it has them", () => {
       storeState.selectedRecipe = [{ id: "yule-log", name: "Yule Log" }];
       render(<RecipeTab />);
-      expect(screen.getByText("0/11 collected")).toBeInTheDocument();
+      expect(screen.getByText("0/10 collected")).toBeInTheDocument();
       expect(screen.getByText("Steps")).toBeInTheDocument();
       expect(screen.getByText(OVEN)).toBeInTheDocument();
       expect(screen.getByText("13")).toBeInTheDocument();

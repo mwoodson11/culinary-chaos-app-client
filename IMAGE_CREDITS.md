@@ -13,6 +13,7 @@ Photos under `public/`, all from Wikimedia Commons and free to use without a vis
 | `item-images/sugar.jpg` | [A Bowl of Sugar 2](https://commons.wikimedia.org/wiki/File:A_Bowl_of_Sugar_2.jpg) | Sparkveela | CC0 |
 | `item-images/vegetable-oil.jpg` | [Olew rêp Blodyn Aur](https://commons.wikimedia.org/wiki/File:Olew_r%C3%AAp_Blodyn_Aur.jpg) | Stefanik | CC0 |
 | `item-images/vanilla-extract.jpg` | [VanillaExtract](https://commons.wikimedia.org/wiki/File:VanillaExtract.png) | Itineranttrader | Public domain |
+| `item-images/butter.jpg` | [Butter and Knive (cropped)](https://commons.wikimedia.org/wiki/File:Butter_and_Knive_%28cropped%29.jpg) | Julikalucky | CC0 |
 | `item-images/heavy-cream.jpg` | [Milk 2](https://commons.wikimedia.org/wiki/File:Milk_2.jpg) | Daria-Yakovleva | CC0 |
 | `item-images/powdered-sugar.jpg` | [Zucchero impalpabile 01](https://commons.wikimedia.org/wiki/File:Zucchero_impalpabile_01.jpg) | Ата | CC0 |
 | `item-images/semisweet-chocolate.jpg` | [Green and Black's dark chocolate bar 2](https://commons.wikimedia.org/wiki/File:Green_and_Black%27s_dark_chocolate_bar_2.jpg) | Mx. Granger | CC0 |

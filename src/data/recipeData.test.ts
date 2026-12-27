@@ -8,27 +8,38 @@ import { getDefaultStock, getToolsForGameType } from "./storeItems";
 const PUBLIC_FILES = Object.keys(import.meta.glob("/public/**/*.{svg,png,jpg,webp}"));
 
 describe("recipe data", () => {
-  it("lists the Yule Log's 11 ingredients", () => {
+  it("lists the Yule Log's 10 ingredients", () => {
     expect(RECIPE_INGREDIENTS["yule-log"].map((ingredient) => ingredient.name)).toEqual([
-      "Cake Flour",
+      "Flour",
       "Cocoa Powder",
       "Baking Powder",
       "Salt",
       "Eggs",
       "Sugar",
-      "Vegetable Oil",
-      "Vanilla Extract",
+      "Butter",
       "Heavy Cream",
       "Powdered Sugar",
-      "Semi-Sweet Chocolate",
+      "Dark Chocolate",
     ]);
   });
 
-  it("uses every Yule Log ingredient in its steps", () => {
+  it("uses every Yule Log ingredient in its steps, and none it doesn't list", () => {
     const steps = RECIPE_STEPS["yule-log"]!.join(" ").toLowerCase();
-    for (const word of ["cake flour", "cocoa", "baking powder", "salt", "egg", "sugar", "oil", "vanilla", "cream", "powdered sugar", "chocolate"]) {
+    for (const word of ["flour", "cocoa", "baking powder", "salt", "egg", "sugar", "butter", "cream", "powdered sugar", "chocolate"]) {
       expect(steps).toContain(word);
     }
+    for (const word of ["cake flour", "vanilla", "vegetable oil", "the oil", "towel"]) expect(steps).not.toContain(word);
+  });
+
+  it("gives the Yule Log's temperature, pan size, and times", () => {
+    const steps = RECIPE_STEPS["yule-log"]!.join(" ");
+    for (const detail of ["400°F (200°C)", "10×15-inch", "about 10 minutes", "15–20 minutes", "Chill for 5 minutes", "chill for 10 minutes"]) {
+      expect(steps).toContain(detail);
+    }
+  });
+
+  it("has a photo for every Yule Log ingredient", () => {
+    for (const { id } of RECIPE_INGREDIENTS["yule-log"]) expect(ITEM_IMAGES[id]).toBeDefined();
   });
 
   it("never lists an ingredient twice in one recipe", () => {

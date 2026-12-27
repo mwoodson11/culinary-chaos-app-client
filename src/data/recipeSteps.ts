@@ -1,21 +1,21 @@
 // How to make each recipe, by recipe id. A recipe without an entry shows no
 // steps on the Recipe tab. (Design Game shapes share DESIGN_GAME_STEPS.)
 export const RECIPE_STEPS: Partial<Record<string, string[]>> = {
-  // Amounts and times follow Sally's Baking Addiction's Bûche de Noël, without
-  // its decorations: https://sallysbakingaddiction.com/buche-de-noel-yule-log/
+  // Amounts and times follow a What's For Tea video. It gives no pan size, so
+  // 10×15 inches is our choice for a 4-egg sponge.
   "yule-log": [
-    "Heat the oven to 350°F (175°C). Grease a 12×17-inch pan, line it with parchment, and grease the parchment.",
-    "Whisk the cake flour, 2 tbsp cocoa, the baking powder, and the salt.",
-    "Beat the egg whites with ½ cup sugar to stiff peaks, 4–5 minutes. Move them to another bowl.",
-    "Beat the egg yolks, the other ½ cup sugar, the oil, and the vanilla until thick and pale, 3–4 minutes.",
-    "Gently mix in the egg whites in two parts, then the flour mixture in two parts. Stop as soon as it's combined.",
-    "Spread in the pan and bake 15–16 minutes, until the top springs back.",
-    "Sift 3 tbsp cocoa over a kitchen towel. Turn the hot cake out onto it and peel off the parchment.",
-    "Roll the cake up in the towel from a short end while it's hot. Cool completely, about 3 hours.",
-    "Whip 1½ cups cream with the powdered sugar and 1 tbsp cocoa to medium-stiff peaks, 2–3 minutes.",
-    "Slowly unroll the cake, spread the cream to ½ inch from the edges, and roll it up without the towel. Chill at least 30 minutes.",
-    "Heat ¾ cup cream until it just simmers. Pour over the chocolate, wait 2–3 minutes, and stir smooth. Chill 30–60 minutes to thicken.",
-    "Cut a 3–4 inch piece off one end at an angle and set it against the side as a branch.",
-    "Spread the ganache over the log and drag a fork through it for bark. Keep the cake in the fridge.",
+    "Heat the oven to 400°F (200°C). Brush a 10×15-inch pan with the melted butter and line it with parchment, snipping the corners to fit.",
+    "Whisk the egg whites and salt until stiff, a few minutes.",
+    "Whisk in the sugar until glossy, about 1 minute, then the egg yolks until just combined.",
+    "Sift in the cocoa, flour, and baking powder. Fold in gently with a large metal spoon to keep the air in.",
+    "Spread evenly in the pan and bake on the top rack for about 10 minutes, until springy.",
+    "Dust a larger sheet of parchment with about half the powdered sugar. Turn the hot cake out onto it and peel off the old parchment.",
+    "Gently roll the cake up while it's warm. Leave it until almost completely cool, 15–20 minutes.",
+    "Whip 1 cup (250ml) cream until thick and spreadable.",
+    "Gently unroll the cake, spread the cream to the edges, and roll it back up without the parchment. Trim the ends.",
+    "Heat the other 1 cup (250ml) cream until it boils. Pour it over the chocolate, wait 1 minute, and whisk smooth. It thickens as it stands.",
+    "Cover the whole log with the ganache, ends included. Chill for 5 minutes.",
+    "Drag a fork through the ganache to look like bark.",
+    "Dust with the rest of the powdered sugar, decorate, and chill for 10 minutes.",
   ],
 };
