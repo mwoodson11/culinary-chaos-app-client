@@ -1,7 +1,7 @@
 import CookieIcon from "@mui/icons-material/Cookie";
 import GroupsIcon from "@mui/icons-material/Groups";
 import SportsEsportsIcon from "@mui/icons-material/SportsEsports";
-import { Box, Button, Card, CardActionArea, Stack, Typography } from "@mui/material";
+import { Box, Card, CardActionArea, Stack, Typography } from "@mui/material";
 import { useNavigate } from "react-router-dom";
 
 export default function HomeView() {
@@ -71,17 +71,6 @@ export default function HomeView() {
           </CardActionArea>
         </Card>
       </Stack>
-
-      {import.meta.env.DEV && (
-        <Button
-          size="small"
-          color="inherit"
-          onClick={() => navigate("/dev")}
-          sx={{ mt: 2, textTransform: "none" }}
-        >
-          🛠️ Dev: preview game screens
-        </Button>
-      )}
     </Stack>
   );
 }
