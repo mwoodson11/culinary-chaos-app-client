@@ -1,7 +1,7 @@
 import type { GameType, RecipeCatalogEntry } from "../types/game";
 
-// No real dish photography yet — every recipe points at this placeholder
-// until it's replaced with a real photo (see context/backlog.md).
+// Recipes without a real photo yet point at this placeholder (see
+// context/backlog.md). Photo sources are in client/IMAGE_CREDITS.md.
 export const PLACEHOLDER_RECIPE_IMAGE = "/recipe-images/placeholder.svg";
 
 export const RECIPE_OPTIONS: Record<GameType, RecipeCatalogEntry[]> = {
@@ -10,7 +10,7 @@ export const RECIPE_OPTIONS: Record<GameType, RecipeCatalogEntry[]> = {
     { id: "gingerbread-house", name: "Gingerbread House", image: PLACEHOLDER_RECIPE_IMAGE },
     { id: "cheesecake", name: "Cheesecake", image: PLACEHOLDER_RECIPE_IMAGE },
     { id: "macaron-tower", name: "Macaron Tower", image: PLACEHOLDER_RECIPE_IMAGE },
-    { id: "yule-log", name: "Yule Log", image: PLACEHOLDER_RECIPE_IMAGE },
+    { id: "yule-log", name: "Yule Log", image: "/recipe-images/yule-log.jpg" },
     { id: "creme-brulee", name: "Crème Brûlée", image: PLACEHOLDER_RECIPE_IMAGE },
   ],
   mixing: [

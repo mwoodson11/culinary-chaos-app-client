@@ -17,6 +17,15 @@ const BAKING_TOOLS: StoreItem[] = [
   { id: "oven-mitts", name: "Oven Mitts", category: "tool", price: 10 },
 ];
 
+// The Design Game shares the tools above but not these.
+const BAKING_GAME_TOOLS: StoreItem[] = [
+  ...BAKING_TOOLS,
+  { id: "baking-pan", name: "Baking Pan", category: "tool", price: 15 },
+  { id: "parchment-paper", name: "Parchment Paper", category: "tool", price: 5 },
+  { id: "sieve", name: "Sieve", category: "tool", price: 10 },
+  { id: "kitchen-towel", name: "Kitchen Towel", category: "tool", price: 5 },
+];
+
 const MIXING_TOOLS: StoreItem[] = [
   { id: "cocktail-shaker", name: "Cocktail Shaker", category: "tool", price: 20 },
   { id: "jigger", name: "Jigger", category: "tool", price: 10 },
@@ -26,7 +35,7 @@ const MIXING_TOOLS: StoreItem[] = [
 ];
 
 const TOOLS_BY_GAME_TYPE: Record<GameType, StoreItem[]> = {
-  baking: BAKING_TOOLS,
+  baking: BAKING_GAME_TOOLS,
   design: BAKING_TOOLS,
   mixing: MIXING_TOOLS,
 };
@@ -44,6 +53,10 @@ export const TOOL_STOCK: Record<string, number> = {
   "rolling-pin": 1,
   "stand-mixer": 2,
   "oven-mitts": 3,
+  "baking-pan": 10,
+  "parchment-paper": 10,
+  sieve: 10,
+  "kitchen-towel": 10,
   "cocktail-shaker": 2,
   jigger: 4,
   muddler: 3,

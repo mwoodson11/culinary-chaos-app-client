@@ -23,6 +23,7 @@ vi.mock("../store/gameSessionStore", () => ({
 }));
 
 import { ICING_PRICE } from "../data/designSteps";
+import { ITEM_IMAGES } from "../data/itemImages";
 import RecipeTab from "./RecipeTab";
 
 describe("RecipeTab", () => {
@@ -225,6 +226,59 @@ describe("RecipeTab", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /^Unlock icing/ }));
     expect(purchaseIcingMock).toHaveBeenCalled();
+  });
+
+  describe("steps", () => {
+    const OVEN = /Heat the oven to 350°F/;
+
+    it("shows a baking recipe's steps when it has them", () => {
+      storeState.selectedRecipe = [{ id: "yule-log", name: "Yule Log" }];
+      render(<RecipeTab />);
+      expect(screen.getByText("0/11 collected")).toBeInTheDocument();
+      expect(screen.getByText("Steps")).toBeInTheDocument();
+      expect(screen.getByText(OVEN)).toBeInTheDocument();
+      expect(screen.getByText("13")).toBeInTheDocument();
+    });
+
+    it("shows no steps section for a recipe without them", () => {
+      storeState.selectedRecipe = [{ id: "layer-cake", name: "Layer Cake" }];
+      render(<RecipeTab />);
+      expect(screen.queryByText("Steps")).not.toBeInTheDocument();
+    });
+
+    it("keeps the Design Game's own steps", () => {
+      storeState.gameType = "design";
+      storeState.selectedRecipe = [{ id: "snowman", name: "Snowman" }];
+      render(<RecipeTab />);
+      expect(screen.getByText("Cream softened butter with sugar.")).toBeInTheDocument();
+    });
+
+    it("hides them during Solar Flare", () => {
+      storeState.selectedRecipe = [{ id: "yule-log", name: "Yule Log" }];
+      storeState.activeDebuffs = {
+        "solar-flare": {
+          item: { id: "solar-flare", name: "Solar Flare", category: "debuff", price: 130 },
+          expiresAt: Date.now() + 60_000,
+        },
+      };
+      render(<RecipeTab />);
+      expect(screen.queryByText(OVEN)).not.toBeInTheDocument();
+    });
+  });
+
+  it("crosses out a collected ingredient's name but not its amount", () => {
+    storeState.unlocks = { ingredients: ["vodka"], designs: [], icing: false };
+    render(<RecipeTab />);
+    expect(screen.getByText("Vodka")).toHaveStyle({ textDecoration: "line-through" });
+    expect(screen.getByText("1½ oz")).not.toHaveStyle({ textDecoration: "line-through" });
+  });
+
+  it("shows a photo only for ingredients that have one", () => {
+    ITEM_IMAGES.vodka = "/item-images/test.jpg";
+    const { container } = render(<RecipeTab />);
+    delete ITEM_IMAGES.vodka;
+    expect(container.querySelectorAll('img[src="/item-images/test.jpg"]')).toHaveLength(1);
+    expect(screen.getByText("Triple Sec")).toBeInTheDocument();
   });
 
   it("names the progress bar", () => {

@@ -182,7 +182,7 @@ describe("Game settings dialog — store items", () => {
 
   it("shows each group's item count", () => {
     render(<GameSettingsDialog open onClose={() => {}} />);
-    expect(screen.getByRole("button", { name: /Tools.*5 items/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Tools.*9 items/ })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Custom Items.*0 items/ })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Ingredients.*[0-9]+ items/ })).toBeInTheDocument();
   });

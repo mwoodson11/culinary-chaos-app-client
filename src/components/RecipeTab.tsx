@@ -22,6 +22,8 @@ import {
 } from "@mui/material";
 import type { ReactElement } from "react";
 import { DESIGN_GAME_STEPS, ICING_PRICE, ICING_TYPES } from "../data/designSteps";
+import { ITEM_IMAGES } from "../data/itemImages";
+import { RECIPE_STEPS } from "../data/recipeSteps";
 import { getRecipeImage } from "../data/recipes";
 import { useHagglerPrice } from "../hooks/useHagglerPrice";
 import { useNow } from "../hooks/useNow";
@@ -59,6 +61,8 @@ export default function RecipeTab() {
     gameType === "design"
       ? getGameTypeName(gameType)
       : formatRecipeNames(selectedRecipe) || "No recipe selected";
+  const steps =
+    gameType === "design" ? DESIGN_GAME_STEPS : RECIPE_STEPS[selectedRecipe[0]?.id ?? ""];
   const requiredIngredients = getRequiredIngredients(
     selectedRecipe.map((recipe) => recipe.id),
   );
@@ -146,6 +150,7 @@ export default function RecipeTab() {
       <List disablePadding>
         {requiredIngredients.map((ingredient) => {
           const collected = collectedIngredients.includes(ingredient.id);
+          const image = ITEM_IMAGES[ingredient.id];
           return (
             <ListItem
               key={ingredient.id}
@@ -166,6 +171,11 @@ export default function RecipeTab() {
                   <RadioButtonUncheckedIcon color="disabled" />
                 )}
               </ListItemIcon>
+              {image && (
+                <ListItemAvatar>
+                  <Avatar variant="rounded" src={image} alt="" />
+                </ListItemAvatar>
+              )}
               <ListItemText
                 primary={ingredient.name}
                 secondary={ingredient.quantity}
@@ -176,11 +186,6 @@ export default function RecipeTab() {
                       textDecoration: collected ? "line-through" : "none",
                     },
                   },
-                  secondary: {
-                    sx: {
-                      textDecoration: collected ? "line-through" : "none",
-                    },
-                  },
                 }}
               />
             </ListItem>
@@ -188,65 +193,65 @@ export default function RecipeTab() {
         })}
       </List>
 
-      {gameType === "design" && (
-        <>
-          <Box>
-            <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
-              Steps
-            </Typography>
-            <List disablePadding>
-              {DESIGN_GAME_STEPS.map((step, index) => (
-                <ListItem key={step} disableGutters sx={{ alignItems: "flex-start" }}>
-                  <ListItemAvatar sx={{ minWidth: 36 }}>
-                    <Avatar
-                      sx={{ width: 24, height: 24, fontSize: 13, bgcolor: "primary.main" }}
-                    >
-                      {index + 1}
-                    </Avatar>
-                  </ListItemAvatar>
-                  <ListItemText primary={step} />
-                </ListItem>
-              ))}
-            </List>
-          </Box>
+      {steps && (
+        <Box>
+          <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+            Steps
+          </Typography>
+          <List disablePadding>
+            {steps.map((step, index) => (
+              <ListItem key={step} disableGutters sx={{ alignItems: "flex-start" }}>
+                <ListItemAvatar sx={{ minWidth: 36 }}>
+                  <Avatar
+                    sx={{ width: 24, height: 24, fontSize: 13, bgcolor: "primary.main" }}
+                  >
+                    {index + 1}
+                  </Avatar>
+                </ListItemAvatar>
+                <ListItemText primary={step} />
+              </ListItem>
+            ))}
+          </List>
+        </Box>
+      )}
 
-          <Box
-            sx={{
-              border: 1,
-              borderColor: "divider",
-              borderRadius: 2,
-              p: 2,
-              textAlign: "center",
-            }}
-          >
-            {icingUnlocked ? (
-              <Stack spacing={1} alignItems="center">
-                <Typography variant="body2" fontWeight={700}>
-                  Icing recipes unlocked
-                </Typography>
-                <Stack direction="row" spacing={1} flexWrap="wrap" justifyContent="center">
-                  {ICING_TYPES.map((type) => (
-                    <Chip key={type} label={type} size="small" />
-                  ))}
-                </Stack>
+      {gameType === "design" && (
+        <Box
+          sx={{
+            border: 1,
+            borderColor: "divider",
+            borderRadius: 2,
+            p: 2,
+            textAlign: "center",
+          }}
+        >
+          {icingUnlocked ? (
+            <Stack spacing={1} alignItems="center">
+              <Typography variant="body2" fontWeight={700}>
+                Icing recipes unlocked
+              </Typography>
+              <Stack direction="row" spacing={1} flexWrap="wrap" justifyContent="center">
+                {ICING_TYPES.map((type) => (
+                  <Chip key={type} label={type} size="small" />
+                ))}
               </Stack>
-            ) : (
-              <Stack spacing={1.5} alignItems="center">
-                <LockIcon color="disabled" />
-                <Typography variant="body2" color="text.secondary">
-                  Unlock icing recipes to see {ICING_TYPES.join(", ")}.
-                </Typography>
-                <Button
-                  variant="contained"
-                  disabled={points < icingPrice}
-                  onClick={purchaseIcing}
-                >
-                  Unlock icing (<Price full={ICING_PRICE} price={icingPrice} /> pts)
-                </Button>
-              </Stack>
-            )}
-          </Box>
-        </>
+            </Stack>
+          ) : (
+            <Stack spacing={1.5} alignItems="center">
+              <LockIcon color="disabled" />
+              <Typography variant="body2" color="text.secondary">
+                Unlock icing recipes to see {ICING_TYPES.join(", ")}.
+              </Typography>
+              <Button
+                variant="contained"
+                disabled={points < icingPrice}
+                onClick={purchaseIcing}
+              >
+                Unlock icing (<Price full={ICING_PRICE} price={icingPrice} /> pts)
+              </Button>
+            </Stack>
+          )}
+        </Box>
       )}
     </Stack>
   );

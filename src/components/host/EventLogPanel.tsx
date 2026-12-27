@@ -26,7 +26,13 @@ export default function EventLogPanel() {
         </Typography>
       </Box>
       <Divider />
-      <Box sx={{ maxHeight: { md: "70vh" }, overflowY: "auto", px: 2.5, py: 2 }}>
+      {/* Focusable so a long log can be scrolled with the keyboard. */}
+      <Box
+        role="group"
+        aria-label="Event log entries"
+        tabIndex={0}
+        sx={{ maxHeight: { md: "70vh" }, overflowY: "auto", px: 2.5, py: 2 }}
+      >
         {newestFirst.length === 0 ? (
           <Typography variant="body2" color="text.secondary">
             No activity yet.

@@ -1,0 +1,22 @@
+// Photos for ingredients and tools, by item id, under client/public/. An item
+// without one shows its generic icon. Sources are in client/IMAGE_CREDITS.md.
+export const ITEM_IMAGES: Partial<Record<string, string>> = {
+  "cake-flour": "/item-images/cake-flour.jpg",
+  "cocoa-powder": "/item-images/cocoa-powder.jpg",
+  "baking-powder": "/item-images/baking-powder.jpg",
+  salt: "/item-images/salt.jpg",
+  eggs: "/item-images/eggs.jpg",
+  sugar: "/item-images/sugar.jpg",
+  "vegetable-oil": "/item-images/vegetable-oil.jpg",
+  "vanilla-extract": "/item-images/vanilla-extract.jpg",
+  "heavy-cream": "/item-images/heavy-cream.jpg",
+  "powdered-sugar": "/item-images/powdered-sugar.jpg",
+  "semisweet-chocolate": "/item-images/semisweet-chocolate.jpg",
+  "mixing-bowl": "/item-images/mixing-bowl.jpg",
+  whisk: "/item-images/whisk.jpg",
+  "rolling-pin": "/item-images/rolling-pin.jpg",
+  "parchment-paper": "/item-images/parchment-paper.jpg",
+  sieve: "/item-images/sieve.jpg",
+  "oven-mitts": "/item-images/oven-mitts.jpg",
+  "kitchen-towel": "/item-images/kitchen-towel.jpg",
+};

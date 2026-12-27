@@ -33,6 +33,11 @@ describe("EventLogPanel", () => {
       screen.getAllByTestId("event-marker").map((marker) => marker.dataset.category),
     ).toEqual(["debuff", "purchase"]);
   });
+
+  it("lets the keyboard reach the scrolling list", () => {
+    render(<EventLogPanel />);
+    expect(screen.getByRole("group", { name: "Event log entries" })).toHaveAttribute("tabindex", "0");
+  });
 });
 
 describe("eventCategoryColor", () => {

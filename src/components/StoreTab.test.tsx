@@ -34,6 +34,7 @@ vi.mock("../store/gameSessionStore", () => ({
     }),
 }));
 
+import { ITEM_IMAGES } from "../data/itemImages";
 import StoreTab from "./StoreTab";
 
 function switchToTab(label: string) {
@@ -74,6 +75,14 @@ describe("StoreTab", () => {
     expect(screen.getByText("Whisk")).toBeInTheDocument();
     expect(screen.getByText("Stand Mixer")).toBeInTheDocument();
     expect(screen.queryByText("Vodka")).not.toBeInTheDocument();
+  });
+
+  it("shows an item's photo when it has one, and the icon otherwise", () => {
+    ITEM_IMAGES.vodka = "/item-images/test.jpg";
+    const { container } = render(<StoreTab />);
+    delete ITEM_IMAGES.vodka;
+    expect(container.querySelectorAll('img[src="/item-images/test.jpg"]')).toHaveLength(1);
+    expect(screen.getAllByTestId("KitchenIcon")).toHaveLength(3);
   });
 
   it("shows the mixing tools on the Tools tab for a Mixing Game", () => {
