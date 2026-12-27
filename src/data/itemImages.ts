@@ -1,3 +1,5 @@
+import { assetUrl } from "../utils/assetUrl";
+
 // Photos for ingredients and tools, by item id, under client/public/. An item
 // without one shows its generic icon. Sources are in client/IMAGE_CREDITS.md.
 export const ITEM_IMAGES: Partial<Record<string, string>> = {
@@ -20,3 +22,8 @@ export const ITEM_IMAGES: Partial<Record<string, string>> = {
   "oven-mitts": "/item-images/oven-mitts.jpg",
   "kitchen-towel": "/item-images/kitchen-towel.jpg",
 };
+
+export function getItemImage(itemId: string): string | undefined {
+  const path = ITEM_IMAGES[itemId];
+  return path && assetUrl(path);
+}

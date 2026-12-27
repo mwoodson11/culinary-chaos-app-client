@@ -22,7 +22,7 @@ import {
 } from "@mui/material";
 import type { ReactElement } from "react";
 import { DESIGN_GAME_STEPS, ICING_PRICE, ICING_TYPES } from "../data/designSteps";
-import { ITEM_IMAGES } from "../data/itemImages";
+import { getItemImage } from "../data/itemImages";
 import { RECIPE_STEPS } from "../data/recipeSteps";
 import { getRecipeImage } from "../data/recipes";
 import { useHagglerPrice } from "../hooks/useHagglerPrice";
@@ -150,7 +150,7 @@ export default function RecipeTab() {
       <List disablePadding>
         {requiredIngredients.map((ingredient) => {
           const collected = collectedIngredients.includes(ingredient.id);
-          const image = ITEM_IMAGES[ingredient.id];
+          const image = getItemImage(ingredient.id);
           return (
             <ListItem
               key={ingredient.id}

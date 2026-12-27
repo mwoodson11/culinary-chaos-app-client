@@ -14,6 +14,7 @@ import HostAwayBanner from "../components/HostAwayBanner";
 import { getRecipeImage } from "../data/recipes";
 import { useGameSessionStore } from "../store/gameSessionStore";
 import type { GameType, RecipeOption } from "../types/game";
+import { assetUrl } from "../utils/assetUrl";
 import { getGameTypeName } from "../utils/getGameTypeName";
 
 const RULES = [
@@ -102,7 +103,7 @@ function ChallengeReveal({ gameType, recipes }: { gameType: GameType | null; rec
       {gameType && (
         <Box
           component="img"
-          src={GAME_TYPE_IMAGE[gameType]}
+          src={assetUrl(GAME_TYPE_IMAGE[gameType])}
           alt={GAME_TYPE_DESCRIPTION[gameType]}
           sx={{ width: 160, borderRadius: 2, display: "block" }}
         />

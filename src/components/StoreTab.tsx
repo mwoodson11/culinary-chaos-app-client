@@ -17,7 +17,7 @@ import {
 } from "@mui/material";
 import { useEffect, useState, type ComponentType, type ReactElement } from "react";
 import { BUFF_DEFINITIONS, DEBUFF_DEFINITIONS, toStoreItem } from "../data/buffsDebuffs";
-import { ITEM_IMAGES } from "../data/itemImages";
+import { getItemImage } from "../data/itemImages";
 import { INGREDIENT_PRICE, getDefaultStock, getToolsForGameType } from "../data/storeItems";
 import { useHagglerPrice } from "../hooks/useHagglerPrice";
 import { useNow } from "../hooks/useNow";
@@ -80,7 +80,7 @@ function StoreListCard({ entry, stock, enabled }: StoreListCardProps) {
   const alreadyCollected = item.category === "ingredient" && collected;
   const disabled = !enabled || outOfStock || points < price || alreadyCollected;
   const accent = categoryAccent(item.category);
-  const image = ITEM_IMAGES[item.id];
+  const image = getItemImage(item.id);
 
   return (
     <Card variant="outlined" sx={{ opacity: outOfStock || !enabled ? 0.5 : 1 }}>

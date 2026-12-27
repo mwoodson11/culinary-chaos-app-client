@@ -1,4 +1,5 @@
 import type { GameType, RecipeCatalogEntry } from "../types/game";
+import { assetUrl } from "../utils/assetUrl";
 
 // Recipes without a real photo yet point at this placeholder (see
 // context/backlog.md). Photo sources are in client/IMAGE_CREDITS.md.
@@ -48,5 +49,5 @@ export const RECIPE_SELECTION_DESCRIPTION: Record<GameType, string> = {
 
 export function getRecipeImage(gameType: GameType, recipeId: string): string {
   const entry = RECIPE_OPTIONS[gameType].find((option) => option.id === recipeId);
-  return entry?.image ?? PLACEHOLDER_RECIPE_IMAGE;
+  return assetUrl(entry?.image ?? PLACEHOLDER_RECIPE_IMAGE);
 }
