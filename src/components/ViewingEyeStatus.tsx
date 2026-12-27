@@ -26,11 +26,11 @@ export default function ViewingEyeStatus() {
           {viewingEyeInfo.inventory.length === 1 ? "" : "s"}
         </Alert>
       )}
-      {watchedActive && watched.sender && (
+      {watchedActive && (
         <Chip
           size="small"
           icon={<VisibilityIcon fontSize="small" />}
-          label={`${watched.sender} is watching you`}
+          label="Someone is watching you"
         />
       )}
     </Stack>

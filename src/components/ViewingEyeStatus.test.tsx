@@ -23,7 +23,6 @@ function fromServer(event: string, payload: unknown) {
 
 function landOnMe() {
   fromServer("debuffApplied", {
-    sender: "John",
     debuff: VIEWING_EYE,
     outcome: "applied",
     expiresAt: Date.now() + 120_000,
@@ -37,19 +36,19 @@ describe("ViewingEyeStatus", () => {
   });
   afterEach(() => vi.useRealTimers());
 
-  it("tells the target who is watching until it expires", () => {
+  it("tells the target someone is watching until it expires", () => {
     render(<ViewingEyeStatus />);
     landOnMe();
-    expect(screen.getByText("John is watching you")).toBeInTheDocument();
+    expect(screen.getByText("Someone is watching you")).toBeInTheDocument();
     act(() => vi.advanceTimersByTime(121_000));
-    expect(screen.queryByText("John is watching you")).not.toBeInTheDocument();
+    expect(screen.queryByText("Someone is watching you")).not.toBeInTheDocument();
   });
 
   it("drops the notice as soon as the debuff is cleansed", () => {
     render(<ViewingEyeStatus />);
     landOnMe();
     fromServer("buffApplied", { activeBuffs: {}, activeDebuffs: {} });
-    expect(screen.queryByText("John is watching you")).not.toBeInTheDocument();
+    expect(screen.queryByText("Someone is watching you")).not.toBeInTheDocument();
   });
 
   it("shows the watcher their target's snapshot", () => {

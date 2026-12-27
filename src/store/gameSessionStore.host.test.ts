@@ -18,7 +18,6 @@ import { useGameSessionStore } from "./gameSessionStore";
 const FREEZE: ActiveEffect = {
   item: { id: "freeze", name: "Freeze Player", category: "debuff", price: 150 },
   expiresAt: 9_999_999_999_999,
-  sender: "Host",
 };
 
 function emitFromServer(event: string, payload?: unknown) {

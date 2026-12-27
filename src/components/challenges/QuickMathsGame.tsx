@@ -6,22 +6,23 @@ interface GameProps {
   score: number;
 }
 
-// The server sends one problem at a time and the next right after each
-// answer. Only the server knows the answers (challenges spec).
+// The server sends one problem at a time: the next right after a correct
+// answer, or once the lock ends after a wrong one. Only the server knows the answers (challenges spec).
 export default function QuickMathsGame({ score }: GameProps) {
   const problem = useGameSessionStore((state) => state.mathProblem);
   const feedback = useGameSessionStore((state) => state.mathFeedback);
+  const locked = useGameSessionStore((state) => state.answerLocked);
   const submitAnswer = useGameSessionStore((state) => state.submitMathAnswer);
   const [answer, setAnswer] = useState("");
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
-    if (answer.trim() === "") return;
+    if (!problem || answer.trim() === "") return;
     submitAnswer(Number(answer));
     setAnswer("");
   };
 
-  const feedbackColor = feedback ? (feedback.correct ? "success.main" : "error.main") : "text.secondary";
+  const feedbackColor = locked ? "error.main" : feedback?.correct ? "success.main" : "text.secondary";
 
   return (
     <Stack
@@ -31,20 +32,20 @@ export default function QuickMathsGame({ score }: GameProps) {
       sx={{ bgcolor: "action.hover", borderRadius: 2, p: 2, textAlign: "center" }}
     >
       <Typography variant="h3" component="p" fontWeight={700}>
-        {problem ? `${problem} = ?` : "…"}
+        {problem ? `${problem} = ?` : locked ? "Locked" : "…"}
       </Typography>
       <TextField
         value={answer}
         onChange={(event) => setAnswer(event.target.value.replace(/[^0-9]/g, ""))}
         autoFocus
         autoComplete="off"
-        slotProps={{ htmlInput: { inputMode: "numeric", "aria-label": "Your answer" } }}
+        slotProps={{ htmlInput: { inputMode: "numeric", maxLength: 6, "aria-label": "Your answer" } }}
       />
       <Button type="submit" variant="contained" disabled={!problem}>
         Submit
       </Button>
       <Typography variant="body2" color={feedbackColor}>
-        {feedback ? (feedback.correct ? "Correct! · " : "Wrong, next one! · ") : ""}
+        {locked ? "Wrong! Wait 2 seconds… · " : feedback?.correct ? "Correct! · " : ""}
         {score} correct
       </Typography>
     </Stack>

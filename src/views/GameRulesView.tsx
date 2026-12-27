@@ -11,6 +11,7 @@ import {
   Typography,
 } from "@mui/material";
 import HostAwayBanner from "../components/HostAwayBanner";
+import { EFFECTS_OFF_TEXT } from "../data/buffsDebuffs";
 import { getRecipeImage } from "../data/recipes";
 import { useGameSessionStore } from "../store/gameSessionStore";
 import type { GameType, RecipeOption } from "../types/game";
@@ -19,9 +20,10 @@ import { getGameTypeName } from "../utils/getGameTypeName";
 
 const RULES = [
   "Buy ingredients and tools from the Store to complete your recipe.",
-  "Earn points for every ingredient and tool you use correctly.",
+  "Earn points by playing minigames and winning challenges.",
   "Purchase buffs to help yourself, or debuffs to sabotage other players.",
-  "The player with the most points when time runs out wins.",
+  EFFECTS_OFF_TEXT,
+  "The winner is decided by taste, design, and creativity.",
 ];
 
 const GAME_TYPE_VERB: Record<GameType, string> = {

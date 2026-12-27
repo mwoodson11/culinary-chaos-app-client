@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../../socket", () => ({ socket: { on: vi.fn(), emit: vi.fn() } }));
@@ -71,6 +71,20 @@ describe("Host challenges tab", () => {
       name: undefined,
       reward: { kind: "debuff", id: "store-closed" },
     });
+  });
+
+  it("only offers points while buffs and debuffs are off", () => {
+    render(<HostChallengesTab />);
+    choose("Reward type", "Debuff (everyone else)");
+    const activate = screen.getByRole("button", { name: "Activate challenge" });
+    expect(activate).toBeEnabled();
+    act(() => useGameSessionStore.setState({ effectsLocked: true }));
+    expect(activate).toBeDisabled();
+    choose("Reward type", "Points");
+    expect(activate).toBeEnabled();
+    expect(screen.getByText(/Only points can be given/)).toBeInTheDocument();
+    act(() => useGameSessionStore.setState({ effectsLocked: false }));
+    expect(screen.queryByText(/Only points can be given/)).not.toBeInTheDocument();
   });
 
   it("needs a description for an In-person challenge", () => {
@@ -182,12 +196,95 @@ describe("Player challenge tab", () => {
         participants: ["Mark"],
         progress: { Mark: { score: 0, finished: false } },
       }),
-      colorQuestion: { word: "red", ink: "blue", options: ["red", "blue", "green", "purple"] },
+      colorQuestion: { words: [{ word: "red", ink: "blue" }, { word: "green", ink: "green" }] },
     });
     render(<ChallengeTab />);
-    expect(screen.getByTestId("color-word")).toHaveTextContent("RED");
-    fireEvent.click(screen.getByRole("button", { name: "Blue" }));
-    expect(socket.emit).toHaveBeenCalledWith("submitColorAnswer", { gameid: "1001", challengeId: "c1", answer: "blue" });
+    expect(screen.getByTestId("color-words")).toHaveTextContent("REDGREEN");
+    const answers = within(screen.getByRole("group", { name: "Number of matches" }));
+    expect(answers.getAllByRole("button").map((button) => button.textContent)).toEqual(["0", "1", "2"]);
+    // A double tap answers once: the question is gone until the next arrives.
+    fireEvent.click(answers.getByRole("button", { name: "1" }));
+    fireEvent.click(answers.getByRole("button", { name: "1" }));
+    expect(vi.mocked(socket.emit).mock.calls.filter(([event]) => event === "submitColorAnswer")).toEqual([
+      ["submitColorAnswer", { gameid: "1001", challengeId: "c1", answer: 1 }],
+    ]);
+    expect(answers.getByRole("button", { name: "1" })).toBeDisabled();
+
+    act(() => useGameSessionStore.setState({ colorFeedback: { correct: false, matches: 1 }, answerLocked: true }));
+    expect(screen.getByText(/It was 1 match\. Wait 2 seconds/)).toBeInTheDocument();
+    act(() =>
+      useGameSessionStore.setState({
+        colorQuestion: { words: [{ word: "red", ink: "red" }, { word: "blue", ink: "blue" }] },
+        answerLocked: false,
+      }),
+    );
+    expect(answers.getByRole("button", { name: "2" })).toBeEnabled();
+    expect(screen.queryByText(/Wait 2 seconds/)).not.toBeInTheDocument();
+  });
+
+  it("locks Quick Maths after a wrong answer until the next problem", () => {
+    setup({
+      challenge: challenge({
+        game: "quickMaths",
+        status: "running",
+        participants: ["Mark"],
+        progress: { Mark: { score: 0, finished: false } },
+      }),
+      mathProblem: "7 x 5",
+    });
+    render(<ChallengeTab />);
+    const input = screen.getByLabelText("Your answer");
+    fireEvent.change(input, { target: { value: "34" } });
+    fireEvent.click(screen.getByRole("button", { name: "Submit" }));
+    expect(socket.emit).toHaveBeenCalledWith("submitMathAnswer", { gameid: "1001", challengeId: "c1", answer: 34 });
+
+    act(() => useGameSessionStore.setState({ mathFeedback: { correct: false }, answerLocked: true }));
+    expect(screen.getByText(/Wrong! Wait 2 seconds/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Submit" })).toBeDisabled();
+    act(() => useGameSessionStore.setState({ mathProblem: "2 + 2", answerLocked: false }));
+    expect(screen.getByText("2 + 2 = ?")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Submit" })).toBeEnabled();
+  });
+
+  describe("Reflex Test", () => {
+    const show = (state: Partial<ReturnType<typeof useGameSessionStore.getState>>) => {
+      setup({
+        challenge: challenge({
+          game: "reflex",
+          status: "running",
+          participants: ["Mark", "Sarah"],
+          progress: { Mark: { score: 2, finished: false }, Sarah: { score: 1, finished: false } },
+        }),
+        reflexPrompt: { round: 4, state: "wait" },
+        ...state,
+      });
+      render(<ChallengeTab />);
+    };
+
+    it("can be pressed while waiting and at GO!, and shows the round wins", () => {
+      show({});
+      expect(screen.getByText("Round 4 · first to 3 wins")).toBeInTheDocument();
+      expect(screen.getByText("Wins: You 2 · Sarah 1")).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Wait for GO" }));
+      expect(socket.emit).toHaveBeenCalledWith("submitReflexPress", { gameid: "1001", challengeId: "c1" });
+      act(() => useGameSessionStore.setState({ reflexPrompt: { round: 4, state: "go" } }));
+      expect(screen.getByRole("button", { name: "Press now" })).toHaveTextContent("GO!");
+    });
+
+    it("puts an early press out for the round, even at GO!", () => {
+      show({ reflexEarly: true, reflexPrompt: { round: 4, state: "go" } });
+      expect(screen.getByRole("button", { name: "Too early!" })).toBeDisabled();
+      expect(screen.getByText("You pressed too early. You're out for this round.")).toBeInTheDocument();
+    });
+
+    it.each([
+      ["Mark", 312, "You won round 4 in 312 ms!"],
+      ["Sarah", 290, "Sarah won round 4 in 290 ms."],
+      [null, null, "Nobody won round 4."],
+    ])("says who won the round (%s)", (winner, ms, text) => {
+      show({ reflexPrompt: { round: 4, state: "go" }, reflexResult: { round: 4, winner, ms } });
+      expect(screen.getByText(text)).toBeInTheDocument();
+    });
   });
 
   it("shows the result", () => {

@@ -1,45 +1,65 @@
 import { ButtonBase, Stack, Typography } from "@mui/material";
 import { useGameSessionStore } from "../../store/gameSessionStore";
-import type { ReflexResult } from "../../types/game";
+import type { ReflexRoundResult } from "../../types/game";
 
-function resultText(result: ReflexResult | undefined): string {
-  if (!result) return "";
-  if (result.early) return "Too early! That round counts as 1 second.";
-  if (result.missed) return "Missed! That round counts as 1 second.";
-  return `${result.ms} ms`;
+function resultText({ round, winner, ms }: ReflexRoundResult, username: string | null): string {
+  if (winner === null) return `Nobody won round ${round}.`;
+  const time = ms === null ? "" : ` in ${ms} ms`;
+  return winner === username ? `You won round ${round}${time}!` : `${winner} won round ${round}${time}.`;
 }
 
-// Wait for GO!, then press. The server times every press (challenges spec).
+// Be first to press after GO!. The button works while waiting too: pressing
+// early puts you out for the round. The server judges every press.
 export default function ReflexGame() {
+  const username = useGameSessionStore((state) => state.username);
+  const challenge = useGameSessionStore((state) => state.challenge);
+  const winsNeeded = useGameSessionStore((state) => state.challengeConfig?.winsNeeded ?? 3);
   const prompt = useGameSessionStore((state) => state.reflexPrompt);
-  const results = useGameSessionStore((state) => state.reflexResults);
+  const early = useGameSessionStore((state) => state.reflexEarly);
+  const result = useGameSessionStore((state) => state.reflexResult);
   const press = useGameSessionStore((state) => state.submitReflexPress);
-  const go = prompt?.state === "go";
-  const pressedThisRound = results.some((result) => result.round === prompt?.round);
-  const last = results.at(-1);
+
+  const roundOver = prompt !== null && result?.round === prompt.round;
+  const canPress = prompt !== null && !early && !roundOver;
+  const go = canPress && prompt.state === "go";
+
+  let label = "Wait…";
+  if (roundOver) label = result.winner === username ? "You won it!" : "Round over";
+  else if (early) label = "Too early!";
+  else if (go) label = "GO!";
 
   return (
     <Stack spacing={1.5} sx={{ textAlign: "center" }}>
       <Typography variant="body2" color="text.secondary">
-        {prompt ? `Round ${prompt.round} of ${prompt.rounds}` : "Get ready…"}
+        {prompt ? `Round ${prompt.round} · first to ${winsNeeded} wins` : "Get ready…"}
       </Typography>
       <ButtonBase
         onClick={press}
-        disabled={!prompt || pressedThisRound}
-        aria-label={go ? "Press now" : "Wait for GO"}
+        disabled={!canPress}
+        aria-label={go ? "Press now" : canPress ? "Wait for GO" : label}
         sx={{
           height: 180,
           borderRadius: 3,
-          bgcolor: go && !pressedThisRound ? "success.main" : "action.selected",
-          color: go && !pressedThisRound ? "success.contrastText" : "text.secondary",
+          bgcolor: go ? "success.main" : "action.selected",
+          color: go ? "success.contrastText" : "text.secondary",
         }}
       >
         <Typography variant="h3" component="span" fontWeight={800}>
-          {pressedThisRound ? "✓" : go ? "GO!" : "Wait…"}
+          {label}
         </Typography>
       </ButtonBase>
-      <Typography variant="body2" color={last?.early || last?.missed ? "error.main" : "text.primary"}>
-        {resultText(last)}
+      <Typography variant="body2" color={early && !roundOver ? "error.main" : "text.primary"} role="status">
+        {early && !roundOver
+          ? "You pressed too early. You're out for this round."
+          : result
+            ? resultText(result, username)
+            : "Press as soon as you see GO!"}
+      </Typography>
+      <Typography variant="body2" color="text.secondary">
+        Wins:{" "}
+        {challenge?.participants
+          .map((name) => `${name === username ? "You" : name} ${challenge.progress[name]?.score ?? 0}`)
+          .join(" · ")}
       </Typography>
     </Stack>
   );

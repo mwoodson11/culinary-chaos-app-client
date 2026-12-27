@@ -54,6 +54,8 @@ export interface TimerState {
 // and the game is paused for the host to extend or end.
 export interface TimerPayload extends TimerState {
   timeUp?: boolean;
+  // Buffs and debuffs are off (final-minutes spec).
+  effectsLocked?: boolean;
 }
 
 export interface PlayerStats {
@@ -120,8 +122,6 @@ export interface ActiveEffect {
   item: StoreItem;
   // null = no timed expiry (single-use trigger buffs: immunity, debuff-reflect)
   expiresAt: number | null;
-  // Who caused the effect: the sending player, or "Host" for host grants.
-  sender?: string;
 }
 
 export interface ViewingEyeInfo {
@@ -202,10 +202,13 @@ export interface RejoinSnapshot {
 export interface ChallengePlaySnapshot {
   elapsedMs: number;
   secondsLeft: number | null;
+  // Left of the wait after a wrong answer; no question comes with it.
+  lockedMs: number;
   mathProblem: string | null;
   colorQuestion: ColorQuestion | null;
   reflexPrompt: ReflexPrompt | null;
-  reflexResults: ReflexResult[];
+  reflexEarly: boolean;
+  reflexResult: ReflexRoundResult | null;
 }
 
 export interface DisconnectedSeats {
@@ -223,7 +226,7 @@ export interface MinigameConfig {
   cooldownMs: number;
   graceMs: number;
   games: {
-    quickClick: { name: string; durationMs: number; pointsPerClick: number; maxClicks: number };
+    quickClick: { name: string; durationMs: number; pointsPerClick: number; maxClicks: number; roundDownTo: number };
     memoryMatch: { name: string; durationMs: number; pairs: number; reward: number; minSolveMs: number };
     numberGuess: {
       name: string;
@@ -310,7 +313,6 @@ export interface ParticipantProgress {
   finished: boolean;
   finishedAt?: number;
   reachedScoreAt?: number;
-  averageMs?: number;
   out?: boolean;
 }
 
@@ -328,7 +330,9 @@ export interface Challenge {
   endsAt?: number;
   winners: string[];
   createdAt: number;
-  cancelReason?: "host" | "timeUp" | "gameEnded" | "notEnoughPlayers";
+  cancelReason?: "host" | "timeUp" | "gameEnded" | "notEnoughPlayers" | "effectsLocked";
+  // Ended while buffs and debuffs were off, so its reward wasn't given.
+  rewardVoided?: boolean;
   // Opened by the schedule; it starts on its own at autoStartsAt.
   automated?: boolean;
   autoStartsAt?: number;
@@ -340,8 +344,7 @@ export interface ChallengeDisplayConfig {
   description: string;
   countdownSeconds: number;
   timeLimitMs?: number;
-  rounds?: number;
-  colors?: string[];
+  winsNeeded?: number;
 }
 
 export interface ChallengeMessage {
@@ -370,21 +373,23 @@ export interface ChallengeDraft {
   reward: ChallengeReward;
 }
 
-export interface ColorQuestion {
+export interface ColorWord {
   word: string;
   ink: string;
-  options: string[];
+}
+
+export interface ColorQuestion {
+  words: ColorWord[];
 }
 
 export interface ReflexPrompt {
   round: number;
-  rounds: number;
   state: "wait" | "go";
 }
 
-export interface ReflexResult {
+// winner is null when nobody pressed in time, or everyone pressed early.
+export interface ReflexRoundResult {
   round: number;
-  ms: number;
-  early?: boolean;
-  missed?: boolean;
+  winner: string | null;
+  ms: number | null;
 }

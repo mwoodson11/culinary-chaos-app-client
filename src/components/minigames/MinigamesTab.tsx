@@ -32,7 +32,7 @@ function cardInfo(config: MinigameConfig): CardInfo[] {
       icon: <TouchAppIcon />,
       chip: seconds(quickClick.durationMs),
       rule: `Click as fast as you can for ${Math.round(quickClick.durationMs / 1000)} seconds`,
-      reward: `${quickClick.pointsPerClick} pt per click`,
+      reward: `${quickClick.pointsPerClick} pt per click, rounded down to a multiple of ${quickClick.roundDownTo}`,
     },
     {
       id: "memoryMatch",

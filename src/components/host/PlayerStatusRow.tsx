@@ -83,6 +83,7 @@ interface GrantMenuProps {
 function GrantMenu({ username, kind, options }: GrantMenuProps) {
   const hostAddBuff = useGameSessionStore((state) => state.hostAddBuff);
   const hostAddDebuff = useGameSessionStore((state) => state.hostAddDebuff);
+  const effectsLocked = useGameSessionStore((state) => state.effectsLocked);
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const label = kind === "buff" ? "Grant buff" : "Grant debuff";
 
@@ -99,11 +100,12 @@ function GrantMenu({ username, kind, options }: GrantMenuProps) {
         variant="outlined"
         color={kind === "buff" ? "success" : "error"}
         aria-label={`${label} to ${username}`}
+        disabled={effectsLocked}
         onClick={(event: MouseEvent<HTMLElement>) => setAnchor(event.currentTarget)}
       >
         {label}
       </Button>
-      <Menu anchorEl={anchor} open={anchor !== null} onClose={() => setAnchor(null)}>
+      <Menu anchorEl={anchor} open={anchor !== null && !effectsLocked} onClose={() => setAnchor(null)}>
         {options.map((definition) => (
           <MenuItem key={definition.id} onClick={() => grant(definition.id)}>
             {definition.name}

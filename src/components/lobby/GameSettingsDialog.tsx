@@ -16,6 +16,7 @@ import {
   Typography,
 } from "@mui/material";
 import { useEffect, useMemo, useState } from "react";
+import { EFFECTS_OFF_MINUTES } from "../../data/buffsDebuffs";
 import { INGREDIENT_PRICE, getToolsForGameType } from "../../data/storeItems";
 import { useGameSessionStore } from "../../store/gameSessionStore";
 import type { GameSettings, StoreItem } from "../../types/game";
@@ -137,6 +138,11 @@ export default function GameSettingsDialog({ open, onClose }: GameSettingsDialog
                 value={gameTime}
                 onChange={(event) => setGameTime(event.target.value.replace(/[^0-9.]/g, ""))}
                 error={!isWhole(gameTime, 1)}
+                helperText={
+                  isWhole(gameTime, 1) && Number(gameTime) <= EFFECTS_OFF_MINUTES
+                    ? `Buffs and debuffs are off for the final ${EFFECTS_OFF_MINUTES} minutes, so this game won't have any.`
+                    : undefined
+                }
                 slotProps={{ htmlInput: { inputMode: "numeric" } }}
               />
               <TextField

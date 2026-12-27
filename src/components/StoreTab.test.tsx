@@ -12,6 +12,7 @@ const { purchaseItemMock, requestStoreStateMock, storeState } = vi.hoisted(() =>
     storeQuantities: {} as Record<string, number>,
     storeConfig: {} as Record<string, StoreItemConfig>,
     customItems: [],
+    effectsLocked: false,
     unlocks: { ingredients: [] as string[], designs: [] as string[], icing: false },
     activeBuffs: {} as Record<string, ActiveEffect>,
     activeDebuffs: {} as Record<string, ActiveEffect>,
@@ -49,6 +50,7 @@ describe("StoreTab", () => {
     storeState.points = 100;
     storeState.storeQuantities = {};
     storeState.storeConfig = {};
+    storeState.effectsLocked = false;
     storeState.unlocks = { ingredients: [], designs: [], icing: false };
     storeState.activeBuffs = {};
     storeState.activeDebuffs = {};
@@ -116,14 +118,6 @@ describe("StoreTab", () => {
     buyButtons.forEach((button) => expect(button).toBeDisabled());
   });
 
-  it("shows Sold Out and disables the button when stock is depleted", () => {
-    storeState.storeQuantities = { vodka: 0 };
-    render(<StoreTab />);
-
-    const soldOutButton = screen.getAllByRole("button", { name: "Sold Out" })[0];
-    expect(soldOutButton).toBeDisabled();
-  });
-
   it("shows Owned and disables the button for an already-collected ingredient", () => {
     storeState.unlocks = { ingredients: ["vodka"], designs: [], icing: false };
     render(<StoreTab />);
@@ -132,11 +126,28 @@ describe("StoreTab", () => {
     expect(ownedButton).toBeDisabled();
   });
 
-  it("shows a remaining-stock indicator for ingredients using the flat default", () => {
+  it("shows no stock count for ingredients, which never run out", () => {
+    storeState.storeQuantities = { vodka: 0 };
     render(<StoreTab />);
+    expect(screen.queryByText(/ left$/)).not.toBeInTheDocument();
+    expect(screen.queryByText("Sold Out")).not.toBeInTheDocument();
+  });
 
-    // Cosmopolitan's 4 ingredients all default to the flat DEFAULT_STOCK (10).
-    expect(screen.getAllByText("10 left").length).toBe(4);
+  it("stops selling buffs and debuffs, and only those, while effects are off", () => {
+    storeState.points = 1000;
+    storeState.effectsLocked = true;
+    const { rerender } = render(<StoreTab />);
+    expect(screen.queryByText(/off for the final 5 minutes/)).not.toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "Buy" })[0]).toBeEnabled();
+    for (const tab of ["Buffs", "Debuffs"]) {
+      switchToTab(tab);
+      expect(screen.getByText(/off for the final 5 minutes/)).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Buy" })).not.toBeInTheDocument();
+      for (const button of screen.getAllByRole("button", { name: "Unavailable" })) expect(button).toBeDisabled();
+    }
+    storeState.effectsLocked = false;
+    rerender(<StoreTab />);
+    expect(screen.getAllByRole("button", { name: "Buy" })[0]).toBeEnabled();
   });
 
   it("shows a low, tool-specific default stock (Rolling Pin: 1) rather than the flat default", () => {

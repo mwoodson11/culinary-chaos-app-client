@@ -46,7 +46,7 @@ export function getToolsForGameType(gameType: GameType): StoreItem[] {
 
 // Mirrors the server's storeCatalog.ts TOOL_CATALOG stock values — tools are
 // a finite, shared pool per room (e.g. only one Rolling Pin), unlike
-// ingredients which all share the flat DEFAULT_STOCK.
+// ingredients, which never run out.
 export const TOOL_STOCK: Record<string, number> = {
   "mixing-bowl": 3,
   whisk: 5,

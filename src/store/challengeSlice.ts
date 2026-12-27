@@ -7,7 +7,7 @@ import type {
   ChallengeMessage,
   ColorQuestion,
   ReflexPrompt,
-  ReflexResult,
+  ReflexRoundResult,
   RejoinSnapshot,
 } from "../types/game";
 
@@ -31,11 +31,15 @@ export interface ChallengeState {
   alphabetScore: number;
   alphabetMiss: boolean;
   mathProblem: string | null;
+  // Waiting out a wrong answer; ends when the next question arrives.
+  answerLocked: boolean;
   mathFeedback: { correct: boolean } | null;
   colorQuestion: ColorQuestion | null;
-  colorFeedback: { correct: boolean; correctColor: string } | null;
+  colorFeedback: { correct: boolean; matches: number } | null;
   reflexPrompt: ReflexPrompt | null;
-  reflexResults: ReflexResult[];
+  // This player pressed too soon and is out of the current round.
+  reflexEarly: boolean;
+  reflexResult: ReflexRoundResult | null;
   challengeNotice: string | null;
 }
 
@@ -48,7 +52,7 @@ export interface ChallengeActions {
   leaveChallenge: () => void;
   submitAlphabetLetter: (letter: string) => void;
   submitMathAnswer: (answer: number) => void;
-  submitColorAnswer: (color: string) => void;
+  submitColorAnswer: (matches: number) => void;
   submitReflexPress: () => void;
   requestChallengeState: () => void;
   requestPastChallenges: () => void;
@@ -65,10 +69,12 @@ const PLAY_RESET = {
   alphabetMiss: false,
   mathProblem: null,
   mathFeedback: null,
+  answerLocked: false,
   colorQuestion: null,
   colorFeedback: null,
   reflexPrompt: null,
-  reflexResults: [],
+  reflexEarly: false,
+  reflexResult: null,
 } satisfies Partial<ChallengeState>;
 
 export const CHALLENGE_RESET: ChallengeState = {
@@ -116,7 +122,9 @@ export function restoreChallenge(snapshot: RejoinSnapshot): Partial<ChallengeSta
       mathProblem: play.mathProblem,
       colorQuestion: play.colorQuestion,
       reflexPrompt: play.reflexPrompt,
-      reflexResults: play.reflexResults,
+      reflexEarly: play.reflexEarly,
+      reflexResult: play.reflexResult,
+      answerLocked: play.lockedMs > 0,
     }),
   };
 }
@@ -165,34 +173,39 @@ function registerGameListeners(set: SliceSet, get: SliceGet) {
     forCurrent(get, p.challengeId, () => set({ alphabetScore: p.score, alphabetMiss: !p.correct })),
   );
   socket.on("mathProblem", (p: { challengeId: string; text: string }) =>
-    forCurrent(get, p.challengeId, () => set({ mathProblem: p.text })),
+    forCurrent(get, p.challengeId, () => set({ mathProblem: p.text, answerLocked: false })),
   );
-  socket.on("mathAnswerFeedback", (p: { challengeId: string; correct: boolean }) =>
-    forCurrent(get, p.challengeId, () => set({ mathFeedback: { correct: p.correct } })),
+  socket.on("mathAnswerFeedback", (p: { challengeId: string; correct: boolean; lockedMs: number }) =>
+    forCurrent(get, p.challengeId, () =>
+      set({ mathFeedback: { correct: p.correct }, answerLocked: p.lockedMs > 0 }),
+    ),
   );
   socket.on("colorQuestion", (p: ColorQuestion & { challengeId: string }) =>
     forCurrent(get, p.challengeId, () =>
-      set({ colorQuestion: { word: p.word, ink: p.ink, options: p.options } }),
+      set({ colorQuestion: { words: p.words }, answerLocked: false }),
     ),
   );
-  socket.on("colorAnswerFeedback", (p: { challengeId: string; correct: boolean; correctColor: string }) =>
-    forCurrent(get, p.challengeId, () =>
-      set({ colorFeedback: { correct: p.correct, correctColor: p.correctColor } }),
-    ),
+  socket.on(
+    "colorAnswerFeedback",
+    (p: { challengeId: string; correct: boolean; matches: number; lockedMs: number }) =>
+      forCurrent(get, p.challengeId, () =>
+        set({ colorFeedback: { correct: p.correct, matches: p.matches }, answerLocked: p.lockedMs > 0 }),
+      ),
   );
   socket.on("reflexPromptUpdate", (p: ReflexPrompt & { challengeId: string }) =>
     forCurrent(get, p.challengeId, () =>
-      set({ reflexPrompt: { round: p.round, rounds: p.rounds, state: p.state } }),
+      set((state) => ({
+        reflexPrompt: { round: p.round, state: p.state },
+        reflexEarly: state.reflexEarly && state.reflexPrompt?.round === p.round,
+      })),
     ),
   );
-  socket.on("reflexResult", (p: ReflexResult & { challengeId: string }) =>
+  socket.on("reflexEarly", (p: { challengeId: string }) =>
+    forCurrent(get, p.challengeId, () => set({ reflexEarly: true })),
+  );
+  socket.on("reflexRoundResult", (p: ReflexRoundResult & { challengeId: string }) =>
     forCurrent(get, p.challengeId, () =>
-      set((state) => ({
-        reflexResults: [
-          ...state.reflexResults,
-          { round: p.round, ms: p.ms, early: p.early, missed: p.missed },
-        ],
-      })),
+      set({ reflexResult: { round: p.round, winner: p.winner, ms: p.ms } }),
     ),
   );
 }
@@ -223,8 +236,18 @@ export function createChallengeSlice(set: SliceSet, get: SliceGet): ChallengeAct
     },
     leaveChallenge: () => withChallenge("leaveChallenge"),
     submitAlphabetLetter: (letter) => withChallenge("submitAlphabetLetter", { letter }),
-    submitMathAnswer: (answer) => withChallenge("submitMathAnswer", { answer }),
-    submitColorAnswer: (color) => withChallenge("submitColorAnswer", { answer: color }),
+    // The question goes as soon as it's answered, so a double tap can't answer
+    // the next one unseen and earn a lock.
+    submitMathAnswer: (answer) => {
+      if (get().mathProblem === null) return;
+      set({ mathProblem: null });
+      withChallenge("submitMathAnswer", { answer });
+    },
+    submitColorAnswer: (matches) => {
+      if (get().colorQuestion === null) return;
+      set({ colorQuestion: null });
+      withChallenge("submitColorAnswer", { answer: matches });
+    },
     submitReflexPress: () => withChallenge("submitReflexPress"),
     requestChallengeState: () => socket.emit("requestChallengeState", { gameid: get().gameid }),
     requestPastChallenges: () => socket.emit("getPastChallenges", { gameid: get().gameid }),

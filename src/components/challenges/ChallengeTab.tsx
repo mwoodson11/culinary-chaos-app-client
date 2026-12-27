@@ -91,9 +91,8 @@ function PlayBody({ challenge, username }: { challenge: Challenge; username: str
 }
 
 function ResultBody({ challenge, username }: { challenge: Challenge; username: string }) {
-  const config = useGameSessionStore((state) => state.challengeConfig);
   const won = challenge.winners.includes(username);
-  const myScore = formatChallengeScore(challenge, challenge.progress[username], config);
+  const myScore = formatChallengeScore(challenge, challenge.progress[username]);
   return (
     <Stack spacing={0.5} alignItems="center" sx={{ py: 1 }}>
       <Typography variant="h6" fontWeight={700} color={won ? "success.main" : "text.primary"}>

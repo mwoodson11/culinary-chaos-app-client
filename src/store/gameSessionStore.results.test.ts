@@ -64,6 +64,13 @@ describe("gameSessionStore — time's up and results", () => {
       expect(useGameSessionStore.getState().timerState).toEqual({ timeRemaining: 60, isRunning: true });
     });
 
+    it("timer payloads say whether buffs and debuffs are off", () => {
+      emitFromServer("timerUpdate", { timeRemaining: 300, isRunning: true, timeUp: false, effectsLocked: true });
+      expect(useGameSessionStore.getState().effectsLocked).toBe(true);
+      emitFromServer("timerUpdate", { timeRemaining: 360, isRunning: true, timeUp: false, effectsLocked: false });
+      expect(useGameSessionStore.getState().effectsLocked).toBe(false);
+    });
+
     it("a late timerState with timeUp true puts the client into time's up", () => {
       emitFromServer("timerState", { timeRemaining: 0, isRunning: false, timeUp: true });
 

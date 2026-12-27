@@ -41,12 +41,15 @@ function isValid(form: FormState, options: ChallengeFormOptions): boolean {
 // from the server's config via formOptions.
 export default function ChallengeForm({ options }: { options: ChallengeFormOptions }) {
   const activateChallenge = useGameSessionStore((state) => state.activateChallenge);
+  const effectsLocked = useGameSessionStore((state) => state.effectsLocked);
   const [form, setForm] = useState<FormState>(() => initialForm(options));
   const update = (patch: Partial<FormState>) => setForm((current) => ({ ...current, ...patch }));
 
+  const valid = isValid(form, options) && !(effectsLocked && form.reward.kind !== "points");
+
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
-    if (isValid(form, options)) activateChallenge(toDraft(form));
+    if (valid) activateChallenge(toDraft(form));
   };
 
   return (
@@ -96,10 +99,11 @@ export default function ChallengeForm({ options }: { options: ChallengeFormOptio
         />
         <RewardPicker
           value={form.reward}
+          pointsOnly={effectsLocked}
           onChange={(patch) => setForm((current) => ({ ...current, reward: { ...current.reward, ...patch } }))}
         />
         <Stack direction="row" spacing={1.5}>
-          <Button type="submit" variant="contained" size="large" sx={{ flex: 1 }} disabled={!isValid(form, options)}>
+          <Button type="submit" variant="contained" size="large" sx={{ flex: 1 }} disabled={!valid}>
             Activate challenge
           </Button>
           <Button variant="outlined" size="large" onClick={() => setForm(initialForm(options))}>

@@ -21,7 +21,8 @@ describe("challengeText", () => {
     expect(formatChallengeScore(base, { score: 26, finished: true, finishedAt: 9_812 })).toBe("9.81s");
     expect(formatChallengeScore(base, { score: 4, finished: false })).toBe("4/26 letters");
     expect(formatChallengeScore({ ...base, game: "quickMaths" }, { score: 7, finished: false })).toBe("7 correct");
-    expect(formatChallengeScore({ ...base, game: "reflex" }, { score: 5, finished: true, averageMs: 312 })).toBe("312 ms avg");
+    expect(formatChallengeScore({ ...base, game: "reflex" }, { score: 1, finished: false })).toBe("1 round win");
+    expect(formatChallengeScore({ ...base, game: "reflex" }, { score: 3, finished: true })).toBe("3 round wins");
   });
 
   it("describes outcomes from the viewer's seat", () => {
@@ -31,6 +32,15 @@ describe("challengeText", () => {
     expect(challengeOutcome({ ...base, winners: ["Mark", "Sarah"] }, "Mark")).toBe("You tied for the win with Sarah!");
     expect(challengeOutcome({ ...base, winners: [] }, "Mark")).toBe("No winner this time.");
     expect(challengeOutcome({ ...base, status: "cancelled", cancelReason: "timeUp" }, "Mark")).toBe("Cancelled — time's up.");
+  });
+
+  it("explains a challenge caught by the final 5 minutes", () => {
+    expect(challengeOutcome({ ...base, rewardVoided: true }, "Mark")).toBe(
+      "Sarah won! No reward was given: buffs and debuffs are off.",
+    );
+    expect(challengeOutcome({ ...base, status: "cancelled", cancelReason: "effectsLocked" }, null)).toBe(
+      "Cancelled — buffs and debuffs are off.",
+    );
   });
 
   it("knows which statuses are live", () => {

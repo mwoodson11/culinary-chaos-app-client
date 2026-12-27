@@ -1,9 +1,11 @@
-import { Stack, Typography } from "@mui/material";
+import { Alert, Stack, Typography } from "@mui/material";
+import { EFFECTS_OFF_TEXT } from "../../data/buffsDebuffs";
 import { useGameSessionStore } from "../../store/gameSessionStore";
 import PlayerStatusRow from "./PlayerStatusRow";
 
 export default function PlayerStatusTab() {
   const hostPlayers = useGameSessionStore((state) => state.hostPlayers);
+  const effectsLocked = useGameSessionStore((state) => state.effectsLocked);
 
   if (hostPlayers.length === 0) {
     return (
@@ -15,6 +17,7 @@ export default function PlayerStatusTab() {
 
   return (
     <Stack spacing={2}>
+      {effectsLocked && <Alert severity="info">{EFFECTS_OFF_TEXT}</Alert>}
       {hostPlayers.map((player) => (
         <PlayerStatusRow key={player.username} player={player} />
       ))}

@@ -1,4 +1,4 @@
-import type { Challenge, ChallengeDisplayConfig, ChallengeStatus, ParticipantProgress } from "../types/game";
+import type { Challenge, ChallengeStatus, ParticipantProgress } from "../types/game";
 
 const ALPHABET_LENGTH = 26;
 
@@ -12,7 +12,6 @@ export function isChallengeLive(challenge: Challenge | null): challenge is Chall
 export function formatChallengeScore(
   challenge: Challenge,
   progress: ParticipantProgress | undefined,
-  config?: ChallengeDisplayConfig | null,
 ): string {
   if (!progress) return "";
   switch (challenge.game) {
@@ -24,9 +23,7 @@ export function formatChallengeScore(
     case "colorScheme":
       return `${progress.score} correct`;
     case "reflex":
-      return progress.averageMs !== undefined
-        ? `${progress.averageMs} ms avg`
-        : `${progress.score}/${config?.rounds ?? 5} rounds`;
+      return `${progress.score} round ${progress.score === 1 ? "win" : "wins"}`;
     default:
       return "";
   }
@@ -42,6 +39,7 @@ const CANCEL_TEXT: Record<NonNullable<Challenge["cancelReason"]>, string> = {
   timeUp: "Cancelled — time's up.",
   gameEnded: "Cancelled — the game ended.",
   notEnoughPlayers: "Cancelled — not enough players joined.",
+  effectsLocked: "Cancelled — buffs and debuffs are off.",
 };
 
 // One line saying how a finished challenge turned out, from `viewer`'s seat
@@ -50,6 +48,10 @@ export function challengeOutcome(challenge: Challenge, viewer: string | null): s
   if (challenge.status === "cancelled") return CANCEL_TEXT[challenge.cancelReason ?? "host"];
   const { winners } = challenge;
   if (winners.length === 0) return "No winner this time.";
+  return `${winnersText(winners, viewer)}${challenge.rewardVoided ? " No reward was given: buffs and debuffs are off." : ""}`;
+}
+
+function winnersText(winners: string[], viewer: string | null): string {
   if (viewer && winners.includes(viewer)) {
     return winners.length === 1 ? "You won!" : `You tied for the win with ${listNames(winners.filter((w) => w !== viewer))}!`;
   }

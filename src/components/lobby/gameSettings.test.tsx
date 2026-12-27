@@ -52,6 +52,17 @@ const lastLobbySync = () =>
 describe("Game settings dialog — automated challenges", () => {
   beforeEach(() => setup());
 
+  it("says a game of 5 minutes or less has no buffs or debuffs", () => {
+    render(<GameSettingsDialog open onClose={() => {}} />);
+    const time = screen.getByLabelText("Game time (minutes)");
+    const note = /this game won't have any/;
+    expect(screen.queryByText(note)).not.toBeInTheDocument();
+    fireEvent.change(time, { target: { value: "5" } });
+    expect(screen.getByText(note)).toBeInTheDocument();
+    fireEvent.change(time, { target: { value: "6" } });
+    expect(screen.queryByText(note)).not.toBeInTheDocument();
+  });
+
   it("requests the form options when it opens", () => {
     render(<GameSettingsDialog open onClose={() => {}} />);
     expect(socket.emit).toHaveBeenCalledWith("requestChallengeState", { gameid: "1001" });

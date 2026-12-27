@@ -75,22 +75,29 @@ describe("gameSessionStore — challenges", () => {
     fromServer("standardChallengeStart", { challenge: challenge({ status: "running" }), config: CONFIG, endsAt: 1 });
     fromServer("alphabetProgress", { challengeId: "c1", score: 3, correct: false });
     fromServer("mathProblem", { challengeId: "c1", text: "7 x 5" });
-    fromServer("mathAnswerFeedback", { challengeId: "c1", correct: true });
-    fromServer("colorQuestion", { challengeId: "c1", word: "red", ink: "blue", options: ["red", "blue"] });
-    fromServer("colorAnswerFeedback", { challengeId: "c1", correct: false, correctColor: "blue" });
-    fromServer("reflexPromptUpdate", { challengeId: "c1", round: 2, rounds: 5, state: "go" });
-    fromServer("reflexResult", { challengeId: "c1", round: 2, ms: 1000, early: true });
+    fromServer("mathAnswerFeedback", { challengeId: "c1", correct: true, lockedMs: 0 });
+    fromServer("colorQuestion", { challengeId: "c1", words: [{ word: "red", ink: "blue" }] });
+    fromServer("colorAnswerFeedback", { challengeId: "c1", correct: false, matches: 2, lockedMs: 2000 });
+    fromServer("reflexPromptUpdate", { challengeId: "c1", round: 2, state: "go" });
+    fromServer("reflexEarly", { challengeId: "c1", round: 2 });
+    fromServer("reflexRoundResult", { challengeId: "c1", round: 2, winner: "Sarah", ms: 300 });
 
     expect(useGameSessionStore.getState()).toMatchObject({
       alphabetScore: 3,
       alphabetMiss: true,
       mathProblem: "7 x 5",
       mathFeedback: { correct: true },
-      colorQuestion: { word: "red", ink: "blue" },
-      colorFeedback: { correct: false, correctColor: "blue" },
-      reflexPrompt: { round: 2, rounds: 5, state: "go" },
-      reflexResults: [{ round: 2, ms: 1000, early: true }],
+      colorQuestion: { words: [{ word: "red", ink: "blue" }] },
+      colorFeedback: { correct: false, matches: 2 },
+      answerLocked: true,
+      reflexPrompt: { round: 2, state: "go" },
+      reflexEarly: true,
+      reflexResult: { round: 2, winner: "Sarah", ms: 300 },
     });
+
+    fromServer("colorQuestion", { challengeId: "c1", words: [{ word: "blue", ink: "blue" }] });
+    fromServer("reflexPromptUpdate", { challengeId: "c1", round: 3, state: "wait" });
+    expect(useGameSessionStore.getState()).toMatchObject({ answerLocked: false, reflexEarly: false });
   });
 
   it("a new challenge clears the previous one's play state", () => {
@@ -110,8 +117,10 @@ describe("gameSessionStore — challenges", () => {
     const store = useGameSessionStore.getState();
     store.joinChallenge();
     store.submitAlphabetLetter("a");
+    fromServer("mathProblem", { challengeId: "c1", text: "7 x 5" });
+    fromServer("colorQuestion", { challengeId: "c1", words: [] });
     store.submitMathAnswer(35);
-    store.submitColorAnswer("blue");
+    store.submitColorAnswer(2);
     store.submitReflexPress();
     store.endChallenge(null);
     store.activateChallenge({ type: "inPerson", description: "Rosette", reward: { kind: "points", amount: 50 } });
@@ -119,7 +128,7 @@ describe("gameSessionStore — challenges", () => {
     expect(socket.emit).toHaveBeenCalledWith("joinChallenge", { gameid: "1234", challengeId: "c1" });
     expect(socket.emit).toHaveBeenCalledWith("submitAlphabetLetter", { gameid: "1234", challengeId: "c1", letter: "a" });
     expect(socket.emit).toHaveBeenCalledWith("submitMathAnswer", { gameid: "1234", challengeId: "c1", answer: 35 });
-    expect(socket.emit).toHaveBeenCalledWith("submitColorAnswer", { gameid: "1234", challengeId: "c1", answer: "blue" });
+    expect(socket.emit).toHaveBeenCalledWith("submitColorAnswer", { gameid: "1234", challengeId: "c1", answer: 2 });
     expect(socket.emit).toHaveBeenCalledWith("submitReflexPress", { gameid: "1234", challengeId: "c1" });
     expect(socket.emit).toHaveBeenCalledWith("endChallenge", { gameid: "1234", challengeId: "c1", winner: null });
     expect(socket.emit).toHaveBeenCalledWith("activateChallenge", {
@@ -164,8 +173,10 @@ describe("gameSessionStore — challenges", () => {
       secondsLeft: 12,
       mathProblem: null,
       colorQuestion: null,
+      lockedMs: 0,
       reflexPrompt: null,
-      reflexResults: [],
+      reflexEarly: false,
+      reflexResult: null,
     };
 
     function rejoin(
@@ -216,22 +227,26 @@ describe("gameSessionStore — challenges", () => {
     it("restores the other games, replacing what was there before a reconnect", () => {
       fromServer("standardChallengeStart", { challenge: challenge({ status: "running" }), config: CONFIG, endsAt: 1 });
       fromServer("mathProblem", { challengeId: "c1", text: "1 + 1" });
-      fromServer("mathAnswerFeedback", { challengeId: "c1", correct: false });
+      fromServer("mathAnswerFeedback", { challengeId: "c1", correct: false, lockedMs: 2000 });
       expect(rejoin({ game: "quickMaths" }, { mathProblem: "7 x 8" })).toMatchObject({
         mathProblem: "7 x 8",
         mathFeedback: null,
+        answerLocked: false,
         challengeSecondsLeft: 12,
         alphabetScore: 0,
       });
 
-      const colorQuestion = { word: "red", ink: "blue", options: ["red", "blue"] };
+      expect(rejoin({ game: "quickMaths" }, { lockedMs: 900 })).toMatchObject({ mathProblem: null, answerLocked: true });
+
+      const colorQuestion = { words: [{ word: "red", ink: "blue" }] };
       expect(rejoin({ game: "colorScheme" }, { colorQuestion })).toMatchObject({ colorQuestion, mathProblem: null });
 
-      const reflexPrompt = { round: 3, rounds: 5, state: "wait" as const };
-      const reflexResults = [{ round: 3, ms: 1000, early: true }];
-      expect(rejoin({ game: "reflex" }, { secondsLeft: null, reflexPrompt, reflexResults })).toMatchObject({
+      const reflexPrompt = { round: 3, state: "wait" as const };
+      const reflexResult = { round: 2, winner: null, ms: null };
+      expect(rejoin({ game: "reflex" }, { secondsLeft: null, reflexPrompt, reflexEarly: true, reflexResult })).toMatchObject({
         reflexPrompt,
-        reflexResults,
+        reflexEarly: true,
+        reflexResult,
         challengeSecondsLeft: null,
       });
     });

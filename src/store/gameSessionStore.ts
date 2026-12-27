@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { DESIGN_PRICE, ICING_PRICE } from "../data/designSteps";
+import { EFFECTS_OFF_TEXT } from "../data/buffsDebuffs";
 import { DEFAULT_STOCK } from "../data/storeItems";
 import { restoreTarget } from "../session/restoreTarget";
 import {
@@ -100,6 +101,8 @@ interface GameSessionState extends ChallengeState, ChallengeActions {
   gameEnded: boolean;
   // The clock hit zero; the game is paused for the host to extend or end.
   timeUp: boolean;
+  // Buffs and debuffs are off; always the server's word, never worked out here.
+  effectsLocked: boolean;
   // Frozen when the host ends the game.
   gameResults: GameResults | null;
   // session-restore: false while the host is disconnected (players see a banner).
@@ -202,6 +205,8 @@ function describeRefusedPurchase(reason: string, name: string): string {
       return `You don't have enough points for ${name}.`;
     case "storeClosed":
       return "The store is closed for you right now.";
+    case "effectsLocked":
+      return EFFECTS_OFF_TEXT;
     case "frozen":
       return "You're frozen. You can't buy anything until it wears off.";
     default:
@@ -223,6 +228,7 @@ const DEFAULT_SESSION_RESET = {
   gameLive: false,
   gameEnded: false,
   timeUp: false,
+  effectsLocked: false,
   gameResults: null,
   hostConnected: true,
   restoring: false,
@@ -303,6 +309,7 @@ export const useGameSessionStore = create<GameSessionState>((set, get) => {
     set({
       timerState: { timeRemaining: payload.timeRemaining, isRunning: payload.isRunning },
       timeUp: payload.timeUp ?? false,
+      effectsLocked: payload.effectsLocked ?? false,
     });
   }
 
@@ -437,6 +444,7 @@ export const useGameSessionStore = create<GameSessionState>((set, get) => {
         isRunning: snapshot.timer.isRunning,
       },
       timeUp: snapshot.timer.timeUp ?? false,
+      effectsLocked: snapshot.timer.effectsLocked ?? false,
       playerPoints: snapshot.playerPoints,
       points: snapshot.self?.points ?? 0,
       inventory: snapshot.self?.inventory ?? [],
@@ -586,7 +594,6 @@ export const useGameSessionStore = create<GameSessionState>((set, get) => {
   socket.on(
     "debuffApplied",
     (payload: {
-      sender: string;
       debuff: StoreItem;
       outcome: "applied" | "blocked" | "reflected";
       expiresAt: number | null;
@@ -603,7 +610,6 @@ export const useGameSessionStore = create<GameSessionState>((set, get) => {
           [payload.debuff.id]: {
             item: payload.debuff,
             expiresAt: payload.expiresAt,
-            sender: payload.sender,
           },
         },
       }));

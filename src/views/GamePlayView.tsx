@@ -123,7 +123,9 @@ export default function GamePlayView() {
       {freeze && <FreezeOverlay freeze={freeze} />}
       <TimeUpOverlay />
       <InventoryModal open={inventoryOpen && !blocked} onClose={() => setInventoryOpen(false)} />
+      {/* Keyed so a new message gets its full time on screen. */}
       <Snackbar
+        key={lastGameEvent?.id}
         open={snackbarOpen && Boolean(lastGameEvent)}
         autoHideDuration={4000}
         onClose={() => setSnackbarOpen(false)}

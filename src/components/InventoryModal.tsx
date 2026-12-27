@@ -2,6 +2,7 @@ import BuildIcon from "@mui/icons-material/Build";
 import LocalOfferIcon from "@mui/icons-material/LocalOffer";
 import CloseIcon from "@mui/icons-material/Close";
 import {
+  Alert,
   Avatar,
   Button,
   Chip,
@@ -20,7 +21,7 @@ import {
   Typography,
 } from "@mui/material";
 import { useEffect, useState, type ReactElement, type ReactNode } from "react";
-import { getBuffDebuffDefinition } from "../data/buffsDebuffs";
+import { EFFECTS_OFF_TEXT, getBuffDebuffDefinition } from "../data/buffsDebuffs";
 import { useGameSessionStore } from "../store/gameSessionStore";
 import type { StoreItem } from "../types/game";
 
@@ -86,6 +87,7 @@ export default function InventoryModal({ open, onClose }: InventoryModalProps) {
   const inventory = useGameSessionStore((state) => state.inventory);
   const players = useGameSessionStore((state) => state.players);
   const username = useGameSessionStore((state) => state.username);
+  const effectsLocked = useGameSessionStore((state) => state.effectsLocked);
   const consumeBuff = useGameSessionStore((state) => state.useItem);
   const applyDebuff = useGameSessionStore((state) => state.applyDebuff);
   const spendCustomItem = useGameSessionStore((state) => state.useCustomItem);
@@ -102,10 +104,11 @@ export default function InventoryModal({ open, onClose }: InventoryModalProps) {
 
   const closeMenu = () => setTargetMenu(null);
 
-  // The menu is separate from the dialog, so it has to be closed with it.
+  // The menu is separate from the dialog, so it has to be closed with it, and
+  // when debuffs go off.
   useEffect(() => {
-    if (!open) setTargetMenu(null);
-  }, [open]);
+    if (!open || effectsLocked) setTargetMenu(null);
+  }, [open, effectsLocked]);
 
   return (
     <Dialog open={open} onClose={onClose} fullWidth maxWidth="xs">
@@ -116,6 +119,11 @@ export default function InventoryModal({ open, onClose }: InventoryModalProps) {
         </IconButton>
       </DialogTitle>
       <DialogContent dividers>
+        {effectsLocked && (
+          <Alert severity="info" sx={{ mb: 2 }}>
+            {EFFECTS_OFF_TEXT}
+          </Alert>
+        )}
         <Typography variant="overline" color="success.main" fontWeight={700}>
           Buffs — help yourself
         </Typography>
@@ -134,6 +142,7 @@ export default function InventoryModal({ open, onClose }: InventoryModalProps) {
                   size="small"
                   variant="contained"
                   color="success"
+                  disabled={effectsLocked}
                   onClick={() => consumeBuff(aggregated.item)}
                 >
                   Use
@@ -163,7 +172,7 @@ export default function InventoryModal({ open, onClose }: InventoryModalProps) {
                   size="small"
                   variant="contained"
                   color="error"
-                  disabled={otherPlayers.length === 0}
+                  disabled={effectsLocked || otherPlayers.length === 0}
                   onClick={(event) =>
                     setTargetMenu({ anchorEl: event.currentTarget, item: aggregated.item })
                   }

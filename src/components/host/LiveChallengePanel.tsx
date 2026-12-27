@@ -7,7 +7,6 @@ import AutoStartCountdown from "../challenges/AutoStartCountdown";
 import ChallengeHeader from "../challenges/ChallengeHeader";
 
 function ParticipantProgressList({ challenge }: { challenge: Challenge }) {
-  const config = useGameSessionStore((state) => state.challengeConfig);
   if (challenge.participants.length === 0) {
     return (
       <Typography variant="body2" color="text.secondary">
@@ -20,7 +19,7 @@ function ParticipantProgressList({ challenge }: { challenge: Challenge }) {
     <List dense disablePadding>
       {challenge.participants.map((name) => {
         const progress = challenge.progress[name];
-        const secondary = progress?.out ? "Out" : showScores ? formatChallengeScore(challenge, progress, config) : null;
+        const secondary = progress?.out ? "Out" : showScores ? formatChallengeScore(challenge, progress) : null;
         return (
           <ListItem key={name} disableGutters>
             <ListItemText primary={name} secondary={secondary} />

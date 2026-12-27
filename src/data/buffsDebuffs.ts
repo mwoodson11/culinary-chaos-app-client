@@ -22,6 +22,11 @@ export interface BuffDebuffDefinition {
   icon: ComponentType<{ fontSize?: "small" | "medium" | "large" }>;
 }
 
+// Mirrors the server's EFFECTS_LOCK_SECONDS, for text only. During a game the
+// server says when effects are off (timer payloads' effectsLocked).
+export const EFFECTS_OFF_MINUTES = 5;
+export const EFFECTS_OFF_TEXT = `Buffs and debuffs are off for the final ${EFFECTS_OFF_MINUTES} minutes.`;
+
 export const BUFF_DEFINITIONS: BuffDebuffDefinition[] = [
   {
     id: "double-points",

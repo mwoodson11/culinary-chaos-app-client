@@ -1,9 +1,10 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../../socket", () => ({ socket: { on: vi.fn(), emit: vi.fn() } }));
 
 import { socket } from "../../socket";
+import { useGameSessionStore } from "../../store/gameSessionStore";
 import { resetHostStore } from "../../test/hostTestUtils";
 import type { HostPlayerStatus } from "../../types/game";
 import PlayerStatusRow from "./PlayerStatusRow";
@@ -105,6 +106,15 @@ describe("PlayerStatusRow", () => {
       username: "Mark",
       debuffId: "freeze",
     });
+  });
+
+  it("disables both grant buttons while buffs and debuffs are off", () => {
+    resetHostStore({ effectsLocked: true });
+    render(<PlayerStatusRow player={player()} />);
+    const buttons = ["Grant buff to Mark", "Grant debuff to Mark"].map((name) => screen.getByRole("button", { name }));
+    for (const button of buttons) expect(button).toBeDisabled();
+    act(() => useGameSessionStore.setState({ effectsLocked: false }));
+    for (const button of buttons) expect(button).toBeEnabled();
   });
 
   it("Grant buff lists only grantable buffs and emits hostAddBuff", () => {

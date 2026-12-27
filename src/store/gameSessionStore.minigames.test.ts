@@ -26,7 +26,7 @@ const CONFIG = {
   cooldownMs: 90_000,
   graceMs: 3_000,
   games: {
-    quickClick: { name: "Quick Click", durationMs: 5_000, pointsPerClick: 1, maxClicks: 60 },
+    quickClick: { name: "Quick Click", durationMs: 5_000, pointsPerClick: 1, maxClicks: 60, roundDownTo: 5 },
     memoryMatch: { name: "Memory Match", durationMs: 45_000, pairs: 8, reward: 50, minSolveMs: 8_000 },
     numberGuess: { name: "Number Guess", min: 1, max: 100, maxGuesses: 7, firstGuessReward: 50, penaltyPerGuess: 5, minReward: 20 },
     trivia: { name: "Trivia", questionCount: 5, secondsPerQuestion: 10, pointsPerCorrect: 10 },

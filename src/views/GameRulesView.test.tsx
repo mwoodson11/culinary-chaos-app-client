@@ -98,6 +98,11 @@ describe("GameRulesView", () => {
     expect(
       screen.getByText(/Buy ingredients and tools from the Store/),
     ).toBeInTheDocument();
+    expect(screen.getByText("The winner is decided by taste, design, and creativity.")).toBeInTheDocument();
+    expect(screen.getByText("Earn points by playing minigames and winning challenges.")).toBeInTheDocument();
+    expect(screen.getByText("Buffs and debuffs are off for the final 5 minutes.")).toBeInTheDocument();
+    expect(screen.queryByText(/most points/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/use correctly/)).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Next: Start" }));
     expect(advanceToCountdownMock).toHaveBeenCalled();
   });

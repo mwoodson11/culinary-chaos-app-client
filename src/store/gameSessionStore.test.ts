@@ -536,14 +536,13 @@ describe("gameSessionStore", () => {
     const debuff = { id: "freeze", name: "Freeze Player", category: "debuff" as const, price: 150 };
     listeners.get("debuffApplied")?.({
       username: "John",
-      sender: "Mark",
       debuff,
       outcome: "applied",
       expiresAt: 5000,
     });
 
     expect(useGameSessionStore.getState().activeDebuffs).toEqual({
-      freeze: { item: debuff, expiresAt: 5000, sender: "Mark" },
+      freeze: { item: debuff, expiresAt: 5000 },
     });
   });
 
@@ -551,7 +550,6 @@ describe("gameSessionStore", () => {
     const debuff = { id: "freeze", name: "Freeze Player", category: "debuff" as const, price: 150 };
     listeners.get("debuffApplied")?.({
       username: "John",
-      sender: "Mark",
       debuff,
       outcome: "blocked",
       expiresAt: null,
@@ -564,7 +562,6 @@ describe("gameSessionStore", () => {
     const debuff = { id: "steal-points", name: "Steal Points", category: "debuff" as const, price: 100 };
     listeners.get("debuffApplied")?.({
       username: "John",
-      sender: "Mark",
       debuff,
       outcome: "applied",
       expiresAt: null,

@@ -23,9 +23,7 @@ export default function FreezeOverlay({ freeze: { effect: freeze, now } }: { fre
           Hands up!
         </Typography>
         <Typography variant="body2" color="text.primary">
-          {freeze.sender
-            ? `${freeze.sender} used Freeze Player on you. Keep your hands up!`
-            : "Keep your hands up!"}
+          You&apos;ve been frozen. Keep your hands up!
         </Typography>
         {freeze.expiresAt !== null && (
           <Chip

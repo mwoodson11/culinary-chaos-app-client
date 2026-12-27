@@ -16,7 +16,7 @@ import {
   alpha,
 } from "@mui/material";
 import { useEffect, useState, type ComponentType, type ReactElement } from "react";
-import { BUFF_DEFINITIONS, DEBUFF_DEFINITIONS, toStoreItem } from "../data/buffsDebuffs";
+import { BUFF_DEFINITIONS, DEBUFF_DEFINITIONS, EFFECTS_OFF_TEXT, toStoreItem } from "../data/buffsDebuffs";
 import { getItemImage } from "../data/itemImages";
 import { INGREDIENT_PRICE, getDefaultStock, getToolsForGameType } from "../data/storeItems";
 import { useHagglerPrice } from "../hooks/useHagglerPrice";
@@ -37,8 +37,10 @@ const CATEGORY_TABS: { value: StoreItemCategory; label: string }[] = [
   { value: "custom", label: "Custom" },
 ];
 
-const isStocked = (category: StoreItemCategory) =>
-  category === "ingredient" || category === "tool" || category === "custom";
+// Ingredients, buffs, and debuffs never run out.
+const isStocked = (category: StoreItemCategory) => category === "tool" || category === "custom";
+
+const isEffect = (category: StoreItemCategory) => category === "buff" || category === "debuff";
 
 interface ListEntry {
   item: StoreItem;
@@ -56,7 +58,7 @@ function categoryAccent(category: StoreItemCategory): "primary" | "warning" | "e
 interface StoreListCardProps {
   entry: ListEntry;
   stock: number;
-  // false when the host has disabled this item for the room.
+  // false when the host has disabled this item, or effects are off.
   enabled: boolean;
 }
 
@@ -83,7 +85,7 @@ function StoreListCard({ entry, stock, enabled }: StoreListCardProps) {
   const image = getItemImage(item.id);
 
   return (
-    <Card variant="outlined" sx={{ opacity: outOfStock || !enabled ? 0.5 : 1 }}>
+    <Card variant="outlined">
       <CardContent sx={{ display: "flex", gap: 1.5, alignItems: "flex-start" }}>
         <Avatar
           variant={image ? "rounded" : "circular"}
@@ -92,6 +94,8 @@ function StoreListCard({ entry, stock, enabled }: StoreListCardProps) {
           sx={{
             bgcolor: (theme) => alpha(theme.palette[accent].main, 0.15),
             color: `${accent}.main`,
+            // Only the icon fades, so the text stays readable.
+            opacity: outOfStock || !enabled ? 0.5 : 1,
           }}
         >
           {icon}
@@ -101,7 +105,7 @@ function StoreListCard({ entry, stock, enabled }: StoreListCardProps) {
             <Typography variant="body1" fontWeight={700}>
               {item.name}
             </Typography>
-            {(item.category === "buff" || item.category === "debuff") && (
+            {isEffect(item.category) && (
               <Chip
                 size="small"
                 label={item.category.toUpperCase()}
@@ -166,6 +170,7 @@ export default function StoreTab() {
   const activeDebuffs = useGameSessionStore((state) => state.activeDebuffs);
   const requestStoreState = useGameSessionStore((state) => state.requestStoreState);
   const customItems = useGameSessionStore((state) => state.customItems);
+  const effectsLocked = useGameSessionStore((state) => state.effectsLocked);
   const [category, setCategory] = useState<StoreItemCategory>("ingredient");
   const now = useNow();
 
@@ -260,6 +265,7 @@ export default function StoreTab() {
         </Alert>
       ) : (
         <Stack spacing={1.5}>
+          {effectsLocked && isEffect(category) && <Alert severity="info">{EFFECTS_OFF_TEXT}</Alert>}
           {visibleEntries.length === 0 && (
             <Typography variant="body2" color="text.secondary">
               Nothing here yet.
@@ -271,7 +277,7 @@ export default function StoreTab() {
               <StoreListCard
                 key={entry.item.id}
                 entry={{ ...entry, item: effective.item }}
-                enabled={effective.enabled}
+                enabled={effective.enabled && !(effectsLocked && isEffect(entry.item.category))}
                 stock={stockOf(entry.item)}
               />
             );

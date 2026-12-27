@@ -13,7 +13,7 @@ const CONFIG: MinigameConfig = {
   cooldownMs: 90_000,
   graceMs: 3_000,
   games: {
-    quickClick: { name: "Quick Click", durationMs: 5_000, pointsPerClick: 1, maxClicks: 60 },
+    quickClick: { name: "Quick Click", durationMs: 5_000, pointsPerClick: 1, maxClicks: 60, roundDownTo: 5 },
     memoryMatch: { name: "Memory Match", durationMs: 45_000, pairs: 8, reward: 50, minSolveMs: 8_000 },
     numberGuess: { name: "Number Guess", min: 1, max: 100, maxGuesses: 7, firstGuessReward: 50, penaltyPerGuess: 5, minReward: 20 },
     trivia: { name: "Trivia", questionCount: 5, secondsPerQuestion: 10, pointsPerCorrect: 10 },
@@ -55,7 +55,9 @@ describe("MinigamesTab menu", () => {
     });
     render(<MinigamesTab />);
 
-    expect(screen.getByRole("article", { name: "Quick Click" })).toHaveTextContent("1 pt per click");
+    expect(screen.getByRole("article", { name: "Quick Click" })).toHaveTextContent(
+      "1 pt per click, rounded down to a multiple of 5",
+    );
     expect(screen.getByRole("article", { name: "Quick Click" })).toHaveTextContent("5s");
     expect(screen.getByRole("article", { name: "Memory Match" })).toHaveTextContent("75 pts");
     expect(screen.getByRole("article", { name: "Number Guess" })).toHaveTextContent("Guess the number between 1 and 100");

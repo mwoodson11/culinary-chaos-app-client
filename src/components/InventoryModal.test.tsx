@@ -9,6 +9,7 @@ const { useItemMock, applyDebuffMock, storeState } = vi.hoisted(() => ({
     inventory: [] as StoreItem[],
     players: ["John", "Mark", "Sam"] as string[],
     username: "John" as string | null,
+    effectsLocked: false,
   },
 }));
 
@@ -40,6 +41,7 @@ describe("InventoryModal", () => {
     storeState.inventory = [];
     storeState.players = ["John", "Mark", "Sam"];
     storeState.username = "John";
+    storeState.effectsLocked = false;
   });
 
   it("shows empty-state text when there are no buffs, debuffs, or tools", () => {
@@ -88,6 +90,22 @@ describe("InventoryModal", () => {
     fireEvent.click(screen.getByRole("menuitem", { name: "Mark" }));
 
     expect(applyDebuffMock).toHaveBeenCalledWith("Mark", FREEZE);
+  });
+
+  it("turns off Use while buffs and debuffs are off, closing an open target menu", () => {
+    storeState.inventory = [DOUBLE_POINTS, FREEZE];
+    const { rerender } = render(<InventoryModal open onClose={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Use on…" }));
+    expect(screen.getByRole("menu")).toBeInTheDocument();
+    storeState.effectsLocked = true;
+    rerender(<InventoryModal open onClose={vi.fn()} />);
+    expect(screen.getByText(/off for the final 5 minutes/)).toBeInTheDocument();
+    for (const name of ["Use", "Use on…"]) {
+      expect(screen.getByRole("button", { name, hidden: true })).toBeDisabled();
+    }
+    storeState.effectsLocked = false;
+    rerender(<InventoryModal open onClose={vi.fn()} />);
+    expect(screen.getByRole("button", { name: "Use", hidden: true })).toBeEnabled();
   });
 
   it("disables Use on… when there are no other players", () => {
