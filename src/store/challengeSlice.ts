@@ -1,4 +1,5 @@
 import { socket } from "../socket";
+import { serverNow } from "../utils/serverClock";
 import type {
   Challenge,
   ChallengeDisplayConfig,
@@ -116,7 +117,7 @@ export function restoreChallenge(snapshot: RejoinSnapshot): Partial<ChallengeSta
     pastChallenges: snapshot.pastChallenges ?? [],
     resumeChallenge: live && progress !== undefined && !progress.out,
     ...(play && {
-      challengeStartedAt: Date.now() - play.elapsedMs,
+      challengeStartedAt: serverNow() - play.elapsedMs,
       challengeSecondsLeft: play.secondsLeft,
       alphabetScore: challenge?.game === "alphabet" ? (progress?.score ?? 0) : 0,
       mathProblem: play.mathProblem,
@@ -149,7 +150,7 @@ function registerChallengeListeners(set: SliceSet, get: SliceGet) {
       ...PLAY_RESET,
       challenge: message.challenge,
       challengeConfig: message.config,
-      challengeStartedAt: Date.now(),
+      challengeStartedAt: serverNow(),
     });
     const timeLimitMs = message.config?.timeLimitMs;
     if (timeLimitMs) set({ challengeSecondsLeft: Math.round(timeLimitMs / 1000) });

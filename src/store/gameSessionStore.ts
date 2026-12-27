@@ -43,6 +43,7 @@ import type {
   ViewingEyeInfo,
 } from "../types/game";
 import { hagglerPrice } from "../utils/hagglerPrice";
+import { recordServerTime, serverNow } from "../utils/serverClock";
 
 const DEFAULT_GAME_SETTINGS: GameSettings = {
   gameTimeMinutes: 20,
@@ -260,7 +261,7 @@ const DEFAULT_SESSION_RESET = {
 
 export const useGameSessionStore = create<GameSessionState>((set, get) => {
   const canAfford = (price: number) =>
-    get().points >= hagglerPrice(price, get().activeBuffs.haggler, Date.now());
+    get().points >= hagglerPrice(price, get().activeBuffs.haggler, serverNow());
 
   socket.on("roomUpdate", (payload: RoomUpdatePayload) => {
     set({
@@ -306,6 +307,7 @@ export const useGameSessionStore = create<GameSessionState>((set, get) => {
   });
 
   function applyTimerPayload(payload: TimerPayload) {
+    recordServerTime(payload.serverTime);
     set({
       timerState: { timeRemaining: payload.timeRemaining, isRunning: payload.isRunning },
       timeUp: payload.timeUp ?? false,
@@ -347,10 +349,9 @@ export const useGameSessionStore = create<GameSessionState>((set, get) => {
   // ---- minigames ----
 
   socket.on("minigameState", (payload: { config: MinigameConfig; cooldowns: Record<MinigameId, number> }) => {
-    // Only games actually cooling down get a ready-at time. A zero entry would
-    // read as "now", which a menu clock that's up to a second stale sees as
-    // still in the future — every card would flash "Play again in 0:01".
-    const now = Date.now();
+    // Only games actually cooling down get a ready-at time, on the same clock
+    // as useNow, which the menu compares it with.
+    const now = serverNow();
     const readyAt = Object.fromEntries(
       Object.entries(payload.cooldowns)
         .filter(([, remainingMs]) => remainingMs > 0)
@@ -424,6 +425,8 @@ export const useGameSessionStore = create<GameSessionState>((set, get) => {
   );
 
   socket.on("rejoinSuccess", (snapshot: RejoinSnapshot) => {
+    // Before anything timed in the snapshot is used.
+    recordServerTime(snapshot.timer.serverTime);
     const target = restoreTarget(snapshot);
     set({
       gameid: snapshot.gameid,

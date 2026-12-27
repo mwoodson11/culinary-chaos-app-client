@@ -56,6 +56,8 @@ export interface TimerPayload extends TimerState {
   timeUp?: boolean;
   // Buffs and debuffs are off (final-minutes spec).
   effectsLocked?: boolean;
+  // The server's clock when it sent this (countdowns spec).
+  serverTime?: number;
 }
 
 export interface PlayerStats {
