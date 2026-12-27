@@ -221,6 +221,17 @@ describe("StoreTab", () => {
     });
   });
 
+  it("explains what Immunity and Debuff Reflect do and don't stop", () => {
+    render(<StoreTab />);
+    switchToTab("Buffs");
+    expect(
+      screen.getByText("Blocks the next debuff used directly on you. Doesn't block reflected debuffs."),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("Sends the next debuff used on you back to its sender. Lasts 5 minutes. (5 min)"),
+    ).toBeInTheDocument();
+  });
+
   it("shows all 6 debuffs with a DEBUFF chip on the Debuffs tab, never Sold Out regardless of stock", () => {
     storeState.storeQuantities = { freeze: 0 };
     render(<StoreTab />);

@@ -40,7 +40,7 @@ export const BUFF_DEFINITIONS: BuffDebuffDefinition[] = [
   {
     id: "immunity",
     name: "Immunity",
-    description: "Blocks the next incoming debuff.",
+    description: "Blocks the next debuff used directly on you. Doesn't block reflected debuffs.",
     price: 100,
     category: "buff",
     durationLabel: null,
@@ -58,10 +58,10 @@ export const BUFF_DEFINITIONS: BuffDebuffDefinition[] = [
   {
     id: "debuff-reflect",
     name: "Debuff Reflect",
-    description: "Reflects the next incoming debuff back to its sender.",
+    description: "Sends the next debuff used on you back to its sender. Lasts 5 minutes.",
     price: 120,
     category: "buff",
-    durationLabel: null,
+    durationLabel: "5 min",
     icon: SwapHorizIcon,
   },
   {

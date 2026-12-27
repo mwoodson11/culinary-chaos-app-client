@@ -120,7 +120,7 @@ export interface StoreItem {
 
 export interface ActiveEffect {
   item: StoreItem;
-  // null = no timed expiry (single-use trigger buffs: immunity, debuff-reflect)
+  // null = no timed expiry (lasts until triggered: immunity)
   expiresAt: number | null;
 }
 

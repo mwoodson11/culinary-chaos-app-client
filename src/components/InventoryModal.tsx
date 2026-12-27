@@ -72,7 +72,7 @@ function InventoryRow({
           </Stack>
         }
         secondary={definition?.description}
-        slotProps={{ secondary: { noWrap: true, sx: { maxWidth: 180 } } }}
+        slotProps={{ secondary: { sx: { maxWidth: 180 } } }}
       />
     </ListItem>
   );
