@@ -21,6 +21,7 @@ const BAKING_TOOLS: StoreItem[] = [
 // The Design Game shares the tools above but not these.
 const BAKING_GAME_TOOLS: StoreItem[] = [
   ...BAKING_TOOLS,
+  { id: "station", name: "Station", category: "tool", price: 50 },
   { id: "baking-pan", name: "Baking Pan", category: "tool", price: 20 },
   { id: "parchment-paper", name: "Parchment Paper", category: "tool", price: 5 },
   { id: "sieve", name: "Sieve", category: "tool", price: 10 },

@@ -66,13 +66,22 @@ describe("RecipeTab", () => {
     render(<RecipeTab />);
     const list = screen.getByRole("list", { name: "Equipment you need" });
     const rows = within(list).getAllByRole("listitem");
-    expect(rows.map((row) => within(row).queryByTitle("Bought") !== null)).toEqual([true, true, false]);
+    expect(rows.map((row) => within(row).queryByTitle("Bought") !== null)).toEqual([false, true, true, false]);
     expect(rows.map((row) => row.textContent)).toEqual([
+      expect.stringContaining("Station"),
       expect.stringContaining("Bowl (any size)"),
       expect.stringContaining("Whisk"),
       expect.stringContaining("Baking Pan"),
     ]);
     expect(screen.queryByText(/Recipe complete/)).not.toBeInTheDocument();
+  });
+
+  it("ticks off the station once it's bought", () => {
+    storeState.selectedRecipe = [{ id: "yule-log", name: "Yule Log" }];
+    storeState.inventory = [{ id: "station", name: "Station", category: "tool", price: 50 }];
+    render(<RecipeTab />);
+    const rows = within(screen.getByRole("list", { name: "Equipment you need" })).getAllByRole("listitem");
+    expect(rows.map((row) => within(row).queryByTitle("Bought") !== null)).toEqual([true, false, false, false]);
   });
 
   it("shows no equipment list for a recipe without one, or during Solar Flare", () => {

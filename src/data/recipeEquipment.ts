@@ -10,6 +10,7 @@ export interface EquipmentNeed {
 // recipe without an entry shows no equipment list on the Recipe tab.
 export const RECIPE_EQUIPMENT: Partial<Record<string, EquipmentNeed[]>> = {
   "yule-log": [
+    { name: "Station", toolIds: ["station"] },
     { name: "Bowl (any size)", toolIds: BOWL_IDS },
     { name: "Whisk", toolIds: ["whisk"] },
     { name: "Baking Pan", toolIds: ["baking-pan"] },

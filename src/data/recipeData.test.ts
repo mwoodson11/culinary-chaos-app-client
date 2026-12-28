@@ -64,6 +64,7 @@ describe("recipe data", () => {
     expect(list("design")).toEqual(shared);
     expect(list("baking")).toEqual([
       ...shared,
+      ["station", 50],
       ["baking-pan", 20],
       ["parchment-paper", 5],
       ["sieve", 10],
